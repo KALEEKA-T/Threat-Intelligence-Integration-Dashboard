@@ -21,7 +21,8 @@ Set these in Render's service Environment settings. Never commit real secrets.
 - `DASHBOARD_PASSWORD`: long, unique dashboard password.
 - `COOKIE_SECURE=true`: keep enabled for HTTPS hosting.
 - `SPLUNK_HOST`: HTTPS ngrok URL forwarding to the Caddy proxy.
-- `SPLUNK_TOKEN`: dedicated least-privilege Splunk bearer token.
+- `NGROK_AUTH_USERNAME` and `NGROK_AUTH_PASSWORD`: optional ngrok HTTP Basic Auth credentials; set both only if the ngrok tunnel is configured with `--basic-auth`.
+- `SPLUNK_TOKEN`: dedicated least-privilege Splunk bearer token, sent as the `Authorization: Bearer` header to Splunk.
 - `SPLUNK_VERIFY_SSL=true`: keep enabled.
 
 For local HTTP-only development only, set `COOKIE_SECURE=false`. Never use this on a public deployment.
