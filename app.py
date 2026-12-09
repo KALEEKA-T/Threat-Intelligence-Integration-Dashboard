@@ -1,12 +1,62 @@
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, session, redirect, url_for
 from pathlib import Path
-import json, os
+from functools import wraps
 from collections import Counter
+from datetime import timedelta
+import hmac, json, os, secrets, time
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from splunk_client import SplunkClient
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.getenv("FLASK_SECRET_KEY", ""),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true").lower() == "true",
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    MAX_CONTENT_LENGTH=16 * 1024,
+)
+limiter = Limiter(get_remote_address, app=app, default_limits=["300 per hour"], storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"))
+
+SAVED_SEARCHES = {
+    "failed_logins": 'search index=* (sourcetype=linux_secure OR sourcetype=auth) ("Failed password" OR "authentication failure") earliest=-24h latest=now | stats count as failures by src | where failures >= 5 | sort - failures',
+    "top_sources": 'search index=* earliest=-24h latest=now | stats count as events by src | sort - events | head 20',
+}
+
+def auth_configured():
+    return bool(app.config["SECRET_KEY"] and os.getenv("DASHBOARD_USERNAME") and os.getenv("DASHBOARD_PASSWORD"))
+
+def require_auth(fn):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        if not session.get("authenticated"):
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Authentication required"}), 401
+            return redirect(url_for("login", next=request.path))
+        return fn(*args, **kwargs)
+    return wrapped
+
+def csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return session["csrf_token"]
+
+@app.context_processor
+def inject_csrf():
+    return {"csrf_token": csrf_token}
+
+@app.before_request
+def security_gate():
+    if not auth_configured() and request.endpoint not in ("health", "static", "login"):
+        return jsonify({"error": "Dashboard authentication is not configured"}), 503
+    if request.method == "POST":
+        supplied = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+        expected = session.get("csrf_token", "")
+        if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            return jsonify({"error": "Invalid CSRF token"}), 400
 
 def load_jsonl(name):
     path = DATA / name
@@ -16,61 +66,83 @@ def load_jsonl(name):
         return [json.loads(line) for line in f if line.strip()]
 
 def overview():
-    indicators = load_jsonl("threat_intel.jsonl")
-    events = load_jsonl("security_events.jsonl")
-    techniques = load_jsonl("attack_techniques.jsonl")
-    return {
-        "indicator_count": len(indicators),
-        "event_count": len(events),
-        "technique_count": len(techniques),
-        "failed_logins": sum(1 for e in events if "failed" in e.get("event_type", "").lower()),
-        "blocked_events": sum(1 for e in events if e.get("action", "").lower() in ("denied", "blocked")),
-        "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in events)),
-    }
+    indicators, events, techniques = load_jsonl("threat_intel.jsonl"), load_jsonl("security_events.jsonl"), load_jsonl("attack_techniques.jsonl")
+    return {"indicator_count": len(indicators), "event_count": len(events), "technique_count": len(techniques),
+            "failed_logins": sum(1 for e in events if "failed" in e.get("event_type", "").lower()),
+            "blocked_events": sum(1 for e in events if e.get("action", "").lower() in ("denied", "blocked")),
+            "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in events))}
 
-@app.route("/")
+@app.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
+def login():
+    if not auth_configured():
+        return render_template("login.html", error="Administrator must configure dashboard credentials."), 503
+    if request.method == "POST":
+        user_ok = hmac.compare_digest(request.form.get("username", ""), os.environ["DASHBOARD_USERNAME"])
+        pass_ok = hmac.compare_digest(request.form.get("password", ""), os.environ["DASHBOARD_PASSWORD"])
+        if user_ok and pass_ok:
+            session.clear()
+            session["authenticated"] = True
+            session["csrf_token"] = secrets.token_urlsafe(32)
+            session.permanent = True
+            return redirect(url_for("index"))
+        time.sleep(0.5)
+        return render_template("login.html", error="Invalid username or password."), 401
+    return render_template("login.html")
+
+@app.post("/logout")
+@require_auth
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+@app.get("/")
+@require_auth
 def index():
     return render_template("index.html")
 
-@app.route("/api/overview")
-def api_overview():
-    return jsonify(overview())
+@app.get("/api/overview")
+@require_auth
+def api_overview(): return jsonify(overview())
 
-@app.route("/api/events")
-def api_events():
-    return jsonify(load_jsonl("security_events.jsonl"))
+@app.get("/api/events")
+@require_auth
+def api_events(): return jsonify(load_jsonl("security_events.jsonl"))
 
-@app.route("/api/indicators")
-def api_indicators():
-    return jsonify(load_jsonl("threat_intel.jsonl"))
+@app.get("/api/indicators")
+@require_auth
+def api_indicators(): return jsonify(load_jsonl("threat_intel.jsonl"))
 
-@app.route("/api/techniques")
-def api_techniques():
-    return jsonify(load_jsonl("attack_techniques.jsonl"))
+@app.get("/api/techniques")
+@require_auth
+def api_techniques(): return jsonify(load_jsonl("attack_techniques.jsonl"))
 
-@app.route("/api/health")
+@app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "mode": "splunk" if os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN") else "demo"})
+    return jsonify({"status": "ok", "auth_configured": auth_configured(), "mode": "splunk" if os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN") else "demo"})
 
-@app.route("/api/splunk/status")
+@app.get("/api/splunk/status")
+@require_auth
 def splunk_status():
     configured = bool(os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN"))
-    return jsonify({"configured": configured, "message": "Splunk credentials configured server-side" if configured else "Demo mode: configure SPLUNK_HOST and SPLUNK_TOKEN to connect"})
+    return jsonify({"configured": configured, "message": "Splunk credentials configured server-side" if configured else "Splunk credentials are not configured; demo data remains active"})
 
-@app.route("/api/splunk/search", methods=["POST"])
+@app.post("/api/splunk/search")
+@require_auth
+@limiter.limit("20 per minute")
 def splunk_search():
     body = request.get_json(silent=True) or {}
-    query = str(body.get("query", "")).strip()
-    if not query or not query.startswith("search"):
-        return jsonify({"error": "Enter an SPL search beginning with 'search'."}), 400
+    query = SAVED_SEARCHES.get(body.get("search_id"))
+    if query is None:
+        return jsonify({"error": "Unknown saved search. Arbitrary SPL is disabled."}), 400
     if not (os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN")):
-        return jsonify({"error": "Splunk is not configured. Dashboard is currently using synthetic demo data."}), 503
+        return jsonify({"error": "Splunk is not configured."}), 503
     try:
         rows = SplunkClient().search(query)
-        return jsonify({"results": rows[:500], "count": len(rows)})
-    except Exception as exc:
-        app.logger.exception("Splunk search failed")
-        return jsonify({"error": "Splunk request failed. Check server logs and connection settings."}), 502
+        return jsonify({"results": rows[:500], "count": min(len(rows), 500)})
+    except Exception:
+        app.logger.exception("Splunk saved search failed")
+        return jsonify({"error": "Splunk request failed. Check server logs."}), 502
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=False)
