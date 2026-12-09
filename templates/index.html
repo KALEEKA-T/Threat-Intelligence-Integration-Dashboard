@@ -20,7 +20,7 @@
     <div class="side-bottom"><span class="status-dot"></span> DEMO ENVIRONMENT <small>v1.0.0</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS CENTER / THREAT MONITORING</div><h1>Threat Intelligence Dashboard</h1></div><div class="top-right"><span class="live"><i></i> SYSTEM ONLINE</span><span class="avatar">KT</span></div></header>
+    <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS CENTER / THREAT MONITORING</div><h1>Threat Intelligence Dashboard</h1></div><div class="top-right"><span class="live"><i></i> AUTHENTICATED</span><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">SIGN OUT</button></form></div></header>
     <section id="overview">
       <div class="section-head"><div><h2>Overview</h2><p>Consolidated view of threat indicators and security telemetry</p></div><span class="updated">SYNTHETIC DATASET · DEMO</span></div>
       <div class="metrics">
@@ -37,28 +37,30 @@
     <section id="events" class="panel section-panel"><div class="panel-head"><div><h3>Security Event Stream</h3><p>Latest synthetic authentication and network events</p></div><span class="tag">6 EVENTS</span></div><div class="table-wrap"><table><thead><tr><th>TIMESTAMP</th><th>SOURCE IP</th><th>EVENT</th><th>USER</th><th>ACTION</th><th>SEVERITY</th></tr></thead><tbody id="eventRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
     <section id="indicators" class="panel section-panel"><div class="panel-head"><div><h3>IOC Inventory</h3><p>Indicators available for correlation and investigation</p></div><span class="tag">5 INDICATORS</span></div><div class="table-wrap"><table><thead><tr><th>INDICATOR</th><th>TYPE</th><th>SOURCE</th><th>CONFIDENCE</th><th>SEVERITY</th></tr></thead><tbody id="iocRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
     <section id="attack" class="panel section-panel"><div class="panel-head"><div><h3>MITRE ATT&CK Reference</h3><p>Illustrative technique mappings for investigation context</p></div><span class="tag">REFERENCE</span></div><div class="tech-grid" id="techRows"></div><p class="note">This is a small illustrative subset, not the complete ATT&CK knowledge base.</p></section>
-    <section id="splunk" class="panel section-panel"><div class="panel-head"><div><h3>Splunk Search</h3><p>Run an SPL search through the server-side REST integration</p></div><span class="tag">OPTIONAL CONNECTOR</span></div><div class="searchbar"><input id="splQuery" value='search index=* | stats count by sourcetype' aria-label="Splunk SPL query"><button id="runSearch">RUN SEARCH ↗</button></div><div id="splunkStatus" class="search-status">Checking Splunk configuration…</div><pre id="searchOutput">Search results will appear here.</pre></section>
+    <section id="splunk" class="panel section-panel"><div class="panel-head"><div><h3>Splunk Search</h3><p>Run an SPL search through the server-side REST integration</p></div><span class="tag">OPTIONAL CONNECTOR</span></div><div class="searchbar"><select id="savedSearch" aria-label="Approved Splunk search"><option value="failed_logins">Failed logins (24 hours)</option><option value="top_sources">Top source addresses (24 hours)</option></select><button id="runSearch">RUN APPROVED SEARCH ↗</button></div><div id="splunkStatus" class="search-status">Checking Splunk configuration…</div><pre id="searchOutput">Search results will appear here.</pre></section>
     <footer>THREAT INTELLIGENCE INTEGRATION DASHBOARD <span>BUILT FOR SECURITY ANALYSIS · DEMO ONLY</span></footer>
   </main>
 </div>
 <script>
-const get = async u => (await fetch(u)).json();
-function severity(s){return '<span class="pill '+String(s).toLowerCase()+'">'+s+'</span>'}
+const csrfToken = {{ csrf_token|tojson }};
+const esc = v => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+const get = async u => { const r=await fetch(u); if(!r.ok) throw new Error('Request failed: '+r.status); return r.json(); };
+function severity(s){const v=esc(s);return '<span class="pill '+v.toLowerCase()+'">'+v+'</span>'}
 async function init(){
   const [o,e,i,t,s]=await Promise.all([get('/api/overview'),get('/api/events'),get('/api/indicators'),get('/api/techniques'),get('/api/splunk/status')]);
   document.getElementById('iocCount').textContent=o.indicator_count;
   document.getElementById('eventCount').textContent=o.event_count;
   document.getElementById('failedCount').textContent=o.failed_logins;
   document.getElementById('blockedCount').textContent=o.blocked_events;
-  document.getElementById('eventRows').innerHTML=e.map(x=>'<tr><td>'+x.timestamp+'</td><td class="mono">'+x.source_ip+'</td><td>'+x.event_type+'</td><td>'+x.user+'</td><td>'+x.action+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
-  document.getElementById('iocRows').innerHTML=i.map(x=>'<tr><td class="mono">'+x.indicator+'</td><td>'+x.type+'</td><td>'+x.source+'</td><td>'+x.confidence+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
-  document.getElementById('techRows').innerHTML=t.map(x=>'<article class="tech"><b>'+x.id+'</b><h4>'+x.name+'</h4><small>'+x.tactic+'</small><p>'+x.description+'</p></article>').join('');
+  document.getElementById('eventRows').innerHTML=e.map(x=>'<tr><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
+  document.getElementById('iocRows').innerHTML=i.map(x=>'<tr><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
+  document.getElementById('techRows').innerHTML=t.map(x=>'<article class="tech"><b>'+esc(x.id)+'</b><h4>'+esc(x.name)+'</h4><small>'+esc(x.tactic)+'</small><p>'+esc(x.description)+'</p></article>').join('');
   document.getElementById('splunkStatus').textContent=s.message;
   new Chart(document.getElementById('severityChart'),{type:'bar',data:{labels:Object.keys(o.severity_counts),datasets:[{label:'Events',data:Object.values(o.severity_counts),backgroundColor:['#f16c6c','#e9b65b','#54c5a1'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#253244'}}}}});
   const counts=e.reduce((a,x)=>(a[x.action]=(a[x.action]||0)+1,a),{});
   new Chart(document.getElementById('outcomeChart'),{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#52c6a0','#ef7777'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
 }
-document.getElementById('runSearch').addEventListener('click',async()=>{const out=document.getElementById('searchOutput');out.textContent='Running…';try{const r=await fetch('/api/splunk/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:document.getElementById('splQuery').value})});out.textContent=JSON.stringify(await r.json(),null,2)}catch(err){out.textContent='Request failed: '+err}});
+document.getElementById('runSearch').addEventListener('click',async()=>{const out=document.getElementById('searchOutput');out.textContent='Running…';try{const r=await fetch('/api/splunk/search',{method:'POST',headers:{'Content-Type':'application/json'},headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({search_id:document.getElementById('savedSearch').value})});out.textContent=JSON.stringify(await r.json(),null,2)}catch(err){out.textContent='Request failed: '+err}});
 init().catch(err=>console.error(err));
 </script>
 </body></html>
