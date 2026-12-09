@@ -1,0 +1,6 @@
+{"timestamp":"2026-12-01T09:02:11Z","source_ip":"198.51.100.24","event_type":"Failed login","action":"Denied","severity":"High","user":"analyst-demo","details":"Repeated authentication failure (synthetic)"}
+{"timestamp":"2026-12-01T09:03:14Z","source_ip":"198.51.100.24","event_type":"Failed login","action":"Denied","severity":"High","user":"analyst-demo","details":"Repeated authentication failure (synthetic)"}
+{"timestamp":"2026-12-01T09:04:20Z","source_ip":"198.51.100.24","event_type":"Failed login","action":"Denied","severity":"High","user":"analyst-demo","details":"Repeated authentication failure (synthetic)"}
+{"timestamp":"2026-12-01T09:08:10Z","source_ip":"203.0.113.17","event_type":"Allowed connection","action":"Allowed","severity":"Low","user":"service-demo","details":"Permitted lab connection (synthetic)"}
+{"timestamp":"2026-12-01T09:12:43Z","source_ip":"192.0.2.44","event_type":"Denied connection","action":"Denied","severity":"Medium","user":"unknown-demo","details":"Connection denied by lab policy (synthetic)"}
+{"timestamp":"2026-12-01T09:15:02Z","source_ip":"203.0.113.17","event_type":"Allowed connection","action":"Allowed","severity":"Low","user":"service-demo","details":"Permitted lab connection (synthetic)"}
