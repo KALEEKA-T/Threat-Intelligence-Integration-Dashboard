@@ -60,7 +60,7 @@ async function init(){
   const counts=e.reduce((a,x)=>(a[x.action]=(a[x.action]||0)+1,a),{});
   new Chart(document.getElementById('outcomeChart'),{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#52c6a0','#ef7777'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
 }
-document.getElementById('runSearch').addEventListener('click',async()=>{const out=document.getElementById('searchOutput');out.textContent='Running…';try{const r=await fetch('/api/splunk/search',{method:'POST',headers:{'Content-Type':'application/json'},headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({search_id:document.getElementById('savedSearch').value})});out.textContent=JSON.stringify(await r.json(),null,2)}catch(err){out.textContent='Request failed: '+err}});
+document.getElementById('runSearch').addEventListener('click',async()=>{const out=document.getElementById('searchOutput');out.textContent='Running…';try{const r=await fetch('/api/splunk/search',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({search_id:document.getElementById('savedSearch').value})});out.textContent=JSON.stringify(await r.json(),null,2)}catch(err){out.textContent='Request failed: '+err}});
 init().catch(err=>console.error(err));
 </script>
 </body></html>
