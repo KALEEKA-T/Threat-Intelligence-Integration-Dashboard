@@ -1,0 +1,4 @@
+{"id":"T1110","name":"Brute Force","tactic":"Credential Access","description":"Repeated authentication failures can be investigated against this technique."}
+{"id":"T1078","name":"Valid Accounts","tactic":"Initial Access / Persistence","description":"Review suspicious use of valid account credentials."}
+{"id":"T1046","name":"Network Service Discovery","tactic":"Discovery","description":"Review unexpected service discovery activity."}
+{"id":"T1133","name":"External Remote Services","tactic":"Persistence","description":"Review remote access service exposure and use."}
