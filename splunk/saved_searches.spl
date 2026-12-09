@@ -1,0 +1,16 @@
+# Example SPL searches for the dashboard lab.
+# Adjust index and sourcetype names to match your Splunk environment.
+
+# Failed-login aggregation and threshold
+search index=* (sourcetype=linux_secure OR sourcetype=auth) ("Failed password" OR "authentication failure")
+| stats count as failures by src
+| where failures >= 5
+| sort - failures
+
+# Event outcome summary
+search index=*
+| stats count by action
+
+# IOC pivot (replace with approved lab indicators)
+search index=* ("198.51.100.24" OR "203.0.113.17" OR "192.0.2.44" OR "malware-demo.example" OR "c2-demo.example")
+| table _time host sourcetype src dest action _raw
