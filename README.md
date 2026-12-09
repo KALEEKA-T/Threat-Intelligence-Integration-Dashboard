@@ -1,63 +1,70 @@
 # Threat Intelligence Integration Dashboard
 
-A Flask-based SOC dashboard starter that brings together a small synthetic security-event dataset, an IOC inventory, MITRE ATT&CK reference mappings, and an optional Splunk REST search integration.
+Flask SOC dashboard with synthetic demo data and an optional server-side Splunk REST connector.
 
-## What is included
+## Authentication and API protections
 
-- Overview metrics for events, indicators, failed logins, and denied activity.
-- Security event stream and IOC inventory.
-- MITRE ATT&CK technique reference panel.
-- Server-side Splunk search endpoint. Credentials stay in environment variables and are never sent to the browser.
-- Responsive dark SOC-style UI.
+- Login is required for the dashboard and all data/API endpoints.
+- Unauthenticated API requests return HTTP 401.
+- Session cookies are HttpOnly, Secure by default, SameSite=Lax, and expire after eight hours.
+- CSRF tokens protect login, logout, and POST requests.
+- Login and Splunk search endpoints are rate-limited.
+- Arbitrary SPL submitted by a browser is rejected. The client can request only two reviewed server-side saved searches: `failed_logins` and `top_sources`.
+- Splunk tokens remain server-side and are never sent to browser code.
 
-## Important data and integration notes
+## Required Render environment variables
 
-This repository is a **demonstration starter**, not a production threat-intelligence platform. Its bundled events and indicators are synthetic. The IP addresses use documentation-only ranges and the domains use the reserved `.example` namespace. The small bundled ATT&CK list is illustrative; it is not the complete 706-record reference set described in the project report.
+Set these in Render's service Environment settings. Never commit real secrets.
 
-The project report noted that a live MITRE TAXII request returned HTTP 503. This starter therefore does **not** claim a working live TAXII feed. A future connector should implement TAXII collection discovery, pagination, retries/backoff, and provenance logging, then be tested against an available TAXII server.
+- `FLASK_SECRET_KEY`: long random secret (at least 32 random bytes).
+- `DASHBOARD_USERNAME`: dedicated dashboard username.
+- `DASHBOARD_PASSWORD`: long, unique dashboard password.
+- `COOKIE_SECURE=true`: keep enabled for HTTPS hosting.
+- `SPLUNK_HOST`: HTTPS ngrok URL forwarding to the Caddy proxy.
+- `SPLUNK_TOKEN`: dedicated least-privilege Splunk bearer token.
+- `SPLUNK_VERIFY_SSL=true`: keep enabled.
 
-## Run locally
+For local HTTP-only development only, set `COOKIE_SECURE=false`. Never use this on a public deployment.
 
-Python 3.10+ is recommended.
+Generate a secret locally in PowerShell:
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
-```bash
+## Approved Splunk searches
+
+The browser submits a saved-search ID, not SPL text. Add searches only by reviewing fixed query strings in `SAVED_SEARCHES` in `app.py`.
+
+- `failed_logins`: failed authentication events from the previous 24 hours, grouped by source, threshold five.
+- `top_sources`: top 20 source addresses by event count in the previous 24 hours.
+
+## Local setup
+
+```powershell
 python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# Linux/macOS:
-source .venv/bin/activate
+.venv\\Scripts\\Activate.ps1
 pip install -r requirements.txt
+$env:FLASK_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:DASHBOARD_USERNAME = "your-admin-name"
+$env:DASHBOARD_PASSWORD = "a-long-unique-password"
+$env:COOKIE_SECURE = "false"
 python app.py
 ```
 
-Open http://127.0.0.1:5000.
+Open `http://127.0.0.1:5000/login`.
 
-## Optional Splunk connection
+## Deployment verification
 
-Configure these variables on the server hosting Flask (never in frontend JavaScript or a committed `.env` file):
+1. Add all required variables in Render's Environment settings.
+2. Keep TLS verification enabled; do not disable upstream certificate verification in Caddy.
+3. Verify `/api/health` reports `auth_configured: true`.
+4. Verify unauthenticated `/api/overview` returns 401.
+5. Sign in and verify dashboard APIs work.
+6. Verify an arbitrary `query` field is rejected and only the two approved search IDs are accepted.
+7. Rotate any credential that was pasted into chat, committed, or exposed in screenshots/terminal recordings.
 
-- `SPLUNK_HOST`: Splunk management URL, typically HTTPS on port 8089.
-- `SPLUNK_TOKEN`: a dedicated, least-privilege Splunk bearer token.
-- `SPLUNK_VERIFY_SSL`: keep `true` in normal deployments.
+## Data limitations
 
-The Splunk host must be reachable from the deployed backend. The app's `/api/splunk/status` route reports whether credentials are configured. The `/api/splunk/search` route accepts POST JSON with an SPL query beginning with `search`.
+Bundled events and indicators are synthetic. The ATT&CK list is a small illustrative subset, not the complete reference set. The project report noted a live MITRE TAXII request returned HTTP 503; this repository does not claim a live TAXII feed.
 
-Example query:
-
-```spl
-search index=* (sourcetype=linux_secure OR sourcetype=auth)
-| where match(_raw, "(?i)failed password|authentication failure")
-| stats count as failures by src
-| where failures >= 5
-| sort - failures
-```
-
-See [splunk/saved_searches.spl](splunk/saved_searches.spl) for additional example searches.
-
-## Deploy
-
-The included `Procfile` supports platforms that run a Gunicorn web process. Set the environment variables in the platform's secret/environment-variable settings, deploy this repository, and verify `/api/health`.
-
-## Suggested production hardening
-
-Before real use, add authentication and role-based authorization, CSRF protection for browser-driven actions, rate limiting, strict SPL allow-listing, audit logging, secure secret rotation, network restrictions to the Splunk management endpoint, and tests. Do not expose the Splunk token to the client. Do not upload real security logs or sensitive indicators into a public demo repository.
+This is a hardened demo baseline, not a substitute for a security review before production security telemetry.
