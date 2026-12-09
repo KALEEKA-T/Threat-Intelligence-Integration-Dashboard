@@ -1,0 +1,5 @@
+{"indicator":"198.51.100.24","type":"IPv4","source":"Synthetic lab feed","confidence":"High","severity":"High","description":"Reserved documentation address used as a demo IOC"}
+{"indicator":"203.0.113.17","type":"IPv4","source":"Synthetic lab feed","confidence":"Medium","severity":"Medium","description":"Reserved documentation address used as a demo IOC"}
+{"indicator":"192.0.2.44","type":"IPv4","source":"Synthetic lab feed","confidence":"High","severity":"High","description":"Reserved documentation address used as a demo IOC"}
+{"indicator":"malware-demo.example","type":"Domain","source":"Synthetic lab feed","confidence":"Medium","severity":"Medium","description":"Reserved example domain used as a demo IOC"}
+{"indicator":"c2-demo.example","type":"Domain","source":"Synthetic lab feed","confidence":"High","severity":"High","description":"Reserved example domain used as a demo IOC"}
