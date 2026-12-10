@@ -56,7 +56,8 @@ def inject_csrf():
 
 @app.before_request
 def security_gate():
-    if not auth_configured() and request.endpoint not in ("health", "static", "login"):
+    public_demo_endpoint = PUBLIC_DEMO_MODE and request.path in ("/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques")
+    if not auth_configured() and request.endpoint not in ("health", "static", "login") and not public_demo_endpoint:
         return jsonify({"error": "Dashboard authentication is not configured"}), 503
     if request.method == "POST":
         supplied = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
