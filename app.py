@@ -7,10 +7,14 @@ import hmac, json, os, secrets, time
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from splunk_client import SplunkClient
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 app = Flask(__name__)
+# Render terminates HTTPS at its edge; honor its forwarded scheme/host.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+PUBLIC_DEMO_MODE = os.getenv("PUBLIC_DEMO_MODE", "true").lower() == "true"
 app.config.update(
     SECRET_KEY=os.getenv("FLASK_SECRET_KEY", ""),
     SESSION_COOKIE_HTTPONLY=True,
@@ -32,7 +36,9 @@ def auth_configured():
 def require_auth(fn):
     @wraps(fn)
     def wrapped(*args, **kwargs):
-        if not session.get("authenticated"):
+        # Public showcase exposes bundled synthetic data only. Splunk endpoints remain private.
+        public_read_only = PUBLIC_DEMO_MODE and request.path in ("/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques")
+        if not session.get("authenticated") and not public_read_only:
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Authentication required"}), 401
             return redirect(url_for("login", next=request.path))
