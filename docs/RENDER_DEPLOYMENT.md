@@ -1,6 +1,6 @@
 # Render deployment and security configuration
 
-This project is configured for authenticated-by-default operation. The RBAC and deployment-hardening branch has a passing GitHub Actions security and route test run. Merge it to `main` before expecting Render to deploy these changes.
+The Admin/Analyst role-based access control and deployment-hardening changes are merged into `main`. GitHub Actions validates the application and security routes on pushes and pull requests. Render deploys from `main` when auto-deploy is enabled.
 
 ## 1. Render service
 
@@ -23,7 +23,6 @@ Set these in **Render → your Web Service → Environment**. Values are secrets
 | `DASHBOARD_PASSWORD` | A unique administrator password of at least 16 characters (legacy-compatible). Alternatively use `DASHBOARD_ADMIN_PASSWORD`. |
 | `PUBLIC_DEMO_MODE` | `false` for authenticated-only dashboard access. |
 | `COOKIE_SECURE` | `true` on Render HTTPS. |
-| `PUBLIC_DEMO_MODE` | `false` for authenticated-only dashboard access. |
 | `DASHBOARD_ANALYST_USERNAME` | Optional separate read-only analyst account username. |
 | `DASHBOARD_ANALYST_PASSWORD` | Optional separate read-only analyst password (at least 16 characters). |
 
@@ -50,11 +49,12 @@ The dashboard only accepts predefined saved-search IDs. Arbitrary SPL submitted 
 ## 4. Verify after deployment
 
 1. Open the Render service URL and confirm it redirects to `/login`.
-2. Sign in with the exact `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` values configured in Render.
-3. Confirm the dashboard loads and the sign-out control returns to the login page.
-4. Open `/api/health`; it should return only `{"status":"ok"}`.
-5. While signed out, dashboard data APIs and Splunk endpoints should reject access.
-6. After signing in, Splunk should report unconfigured unless both `SPLUNK_HOST` and `SPLUNK_TOKEN` are set.
+2. Sign in with the configured administrator credentials (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`, or the `DASHBOARD_ADMIN_*` aliases).
+3. Confirm the dashboard loads, the session indicator identifies `ADMIN`, and sign-out returns to the login page.
+4. If analyst credentials are configured, sign in as the analyst and confirm the dashboard loads with an `ANALYST` session indicator.
+5. While signed in as Analyst, confirm `GET /api/splunk/status` and `POST /api/splunk/search` return HTTP 403. While signed out, these endpoints should return HTTP 401.
+6. While signed in as Admin, confirm `/api/splunk/status` is accessible. It should report unconfigured unless both `SPLUNK_HOST` and `SPLUNK_TOKEN` are set.
+7. Open `/api/health`; it should return only `{"status":"ok"}`.
 
 If login fails after changing environment variables, verify the key names and values in Render, save the changes, wait for the redeploy to finish, then clear cookies for the Render domain or use a private browser window. A changed `FLASK_SECRET_KEY` invalidates existing sessions.
 
