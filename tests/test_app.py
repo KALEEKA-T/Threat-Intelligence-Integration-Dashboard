@@ -89,6 +89,7 @@ class DashboardSecurityTests(unittest.TestCase):
     def test_arbitrary_spl_is_rejected_after_authentication(self):
         with self.client.session_transaction() as sess:
             sess["authenticated"] = True
+            sess["role"] = "admin"
             sess["csrf_token"] = "test-csrf"
         response = self.client.post(
             "/api/splunk/search",
