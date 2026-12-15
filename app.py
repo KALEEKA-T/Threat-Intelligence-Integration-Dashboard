@@ -16,7 +16,7 @@ app = Flask(__name__)
 
 # Render terminates TLS at its edge. Trust only the single proxy hop used by Render.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-PUBLIC_DEMO_MODE = os.getenv("PUBLIC_DEMO_MODE", "true").lower() == "true"
+PUBLIC_DEMO_MODE = os.getenv("PUBLIC_DEMO_MODE", "false").lower() == "true"
 flask_secret = os.getenv("FLASK_SECRET_KEY")
 if not flask_secret and os.getenv("RENDER"):
     raise RuntimeError("FLASK_SECRET_KEY must be configured in Render environment variables.")
