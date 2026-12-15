@@ -16,7 +16,7 @@ class DashboardSecurityTests(unittest.TestCase):
             "SPLUNK_TOKEN": "",
         }, clear=False)
         self.env.start()
-        dashboard.app.config.update(TESTING=True, SECRET_KEY="test-secret-key")
+        dashboard.app.config.update(TESTING=True, SECRET_KEY="test-secret-key", SESSION_COOKIE_SECURE=False)
         self.client = dashboard.app.test_client()
 
     def tearDown(self):
