@@ -2,38 +2,36 @@
 
 A Flask-based Security Operations Center (SOC) dashboard with a public, read-only showcase mode, synthetic lab telemetry, MITRE ATT&CK reference examples, and an optional server-side Splunk REST connector.
 
-## Demo access and security model
+## Sign-in and security model
 
-The application defaults to `PUBLIC_DEMO_MODE=true` so a reviewer can open the dashboard directly without a login. In this mode, only the dashboard page and read-only synthetic-data APIs are public:
+The application now requires sign-in by default. Set these Render environment variables before starting the service:
 
-- `/`
-- `/api/overview`
-- `/api/events`
-- `/api/indicators`
-- `/api/techniques`
-- `/api/health`
+- `PUBLIC_DEMO_MODE=false` (required for private operator mode; this is also the application default)
+- `FLASK_SECRET_KEY`: a long, random persistent secret
+- `DASHBOARD_USERNAME`: your chosen dashboard username
+- `DASHBOARD_PASSWORD`: a unique password of at least 16 characters
 
-The Splunk status/search endpoints and logout remain protected. The public showcase does not query Splunk and does not expose real operational telemetry.
-
-To switch to authenticated operator mode, set `PUBLIC_DEMO_MODE=false` and configure `FLASK_SECRET_KEY`, `DASHBOARD_USERNAME`, and `DASHBOARD_PASSWORD`. In that mode, the dashboard and data APIs require login.
+There is no built-in/default login. Use the exact username and password you configure in Render. The dashboard, data APIs, Splunk status, and Splunk search require an authenticated session when public demo mode is disabled.
 
 Security controls:
 - Session cookies are HttpOnly, Secure by default, SameSite=Lax, and expire after eight hours.
-- CSRF tokens protect POST requests, including login and logout.
+- CSRF tokens protect login, logout, and other state-changing requests.
 - Login and Splunk search endpoints are rate-limited.
 - Arbitrary SPL from a browser is rejected. Only reviewed server-side saved searches are accepted: `failed_logins` and `top_sources`.
 - Splunk bearer tokens are read only from server environment variables and are never sent to browser code.
-- Splunk search is not part of the public showcase UI.
+- A CSRF-protected sign-out control is available in the dashboard.
+
+For an intentionally public portfolio preview using only bundled synthetic data, an administrator may explicitly set `PUBLIC_DEMO_MODE=true`. In that mode the dashboard and read-only synthetic-data APIs are public; this is not suitable for real operational telemetry. Keep it `false` for a private dashboard.
 
 ## Render configuration
 
-For a public read-only portfolio demo, set:
+For authenticated operator mode, set:
 
-- `PUBLIC_DEMO_MODE=true`
+- `PUBLIC_DEMO_MODE=false`
 - `COOKIE_SECURE=true`
 - `FLASK_SECRET_KEY`: a long random secret (recommended even in demo mode).
 
-For authenticated operator mode, additionally set:
+Also set:
 - `DASHBOARD_USERNAME`: a dedicated dashboard username.
 - `DASHBOARD_PASSWORD`: a long, unique password.
 
