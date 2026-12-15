@@ -34,6 +34,7 @@
 - **IOC inventory:** review IP and domain indicators with source, confidence, severity, and description.
 - **MITRE ATT&CK context:** relate example activity to selected ATT&CK technique IDs and tactics.
 - **Splunk integration:** optional server-side connector with two reviewed saved searches: failed-login activity and top event sources.
+- **Role-based access:** separate administrator and optional read-only analyst accounts; analyst sessions cannot access Splunk status or saved-search endpoints.
 - **Operator sign-in:** authenticated-by-default dashboard access with a protected logout flow.
 - **API endpoints:** JSON endpoints for dashboard overview, events, indicators, techniques, Splunk status, and health.
 
@@ -42,6 +43,7 @@
 Security is part of the application design, not just the hosting configuration.
 
 - **Authenticated by default:** private operator mode is the default. Configure a dashboard username and password in Render; no default credentials are shipped.
+- **Role enforcement:** Admin and Analyst sessions are distinguished server-side; Splunk status and saved-search routes require the Admin role.
 - **Session protection:** HttpOnly, Secure-by-default, SameSite=Lax cookies and an eight-hour session lifetime.
 - **CSRF protection:** state-changing requests, including login and logout, require a session CSRF token.
 - **Rate limiting:** login and Splunk search routes have additional endpoint-specific limits.
@@ -121,7 +123,7 @@ python app.py
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-For local authenticated mode, configure `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` as environment variables and set `PUBLIC_DEMO_MODE=false`. The local Flask development server is for development only; Render runs Gunicorn.
+For local authenticated mode, configure `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` (administrator) and optionally `DASHBOARD_ANALYST_USERNAME` and `DASHBOARD_ANALYST_PASSWORD` (read-only analyst), then set `PUBLIC_DEMO_MODE=false`. The local Flask development server is for development only; Render runs Gunicorn.
 
 ## Render deployment
 
@@ -163,7 +165,6 @@ GitHub Actions runs the repository's automated checks on pushes and pull request
 - Live, validated threat-intelligence ingestion with source attribution and feed-health monitoring.
 - Scheduled event ingestion and normalization from real security telemetry.
 - Expanded ATT&CK mapping with evidence-backed technique relationships.
-- Role-based analyst and administrator permissions.
 - Deployment monitoring, alerting, and documented incident-response procedures.
 
 ## Author
