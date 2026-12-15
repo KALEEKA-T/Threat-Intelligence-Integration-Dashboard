@@ -4,7 +4,7 @@ from functools import wraps
 from collections import Counter
 from datetime import timedelta
 from urllib.parse import urlsplit
-import hmac, json, os, secrets, time
+import hmac, json, os, secrets, time, logging
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from splunk_client import SplunkClient
@@ -44,8 +44,36 @@ SAVED_SEARCHES = {
 }
 PUBLIC_DEMO_PATHS = {"/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques"}
 
+def auth_accounts():
+    """Return configured role accounts; legacy DASHBOARD_* variables remain the admin account."""
+    accounts = {}
+    admin_user = os.getenv("DASHBOARD_ADMIN_USERNAME") or os.getenv("DASHBOARD_USERNAME")
+    admin_password = os.getenv("DASHBOARD_ADMIN_PASSWORD") or os.getenv("DASHBOARD_PASSWORD")
+    analyst_user = os.getenv("DASHBOARD_ANALYST_USERNAME")
+    analyst_password = os.getenv("DASHBOARD_ANALYST_PASSWORD")
+    if admin_user and admin_password:
+        accounts["admin"] = (admin_user, admin_password)
+    if analyst_user and analyst_password:
+        accounts["analyst"] = (analyst_user, analyst_password)
+    return accounts
+
 def auth_configured():
-    return bool(app.config["SECRET_KEY"] and os.getenv("DASHBOARD_USERNAME") and os.getenv("DASHBOARD_PASSWORD"))
+    return bool(app.config["SECRET_KEY"] and "admin" in auth_accounts())
+
+def audit_event(event, role="anonymous"):
+    # Render captures application logs; never log passwords, tokens, or request bodies.
+    app.logger.info("security_event=%s role=%s remote_addr=%s", event, role, get_remote_address())
+
+def require_admin(fn):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        if not session.get("authenticated"):
+            return jsonify({"error": "Authentication required"}), 401
+        if session.get("role") != "admin":
+            audit_event("admin_access_denied", session.get("role", "unknown"))
+            return jsonify({"error": "Administrator role required"}), 403
+        return fn(*args, **kwargs)
+    return wrapped
 
 def require_auth(fn):
     @wraps(fn)
@@ -126,14 +154,22 @@ def login():
     if not auth_configured():
         return render_template("login.html", error="Administrator must configure dashboard credentials."), 503
     if request.method == "POST":
-        user_ok = hmac.compare_digest(request.form.get("username", ""), os.environ["DASHBOARD_USERNAME"])
-        pass_ok = hmac.compare_digest(request.form.get("password", ""), os.environ["DASHBOARD_PASSWORD"])
-        if user_ok and pass_ok:
+        matched_role = None
+        for role, (configured_user, configured_password) in auth_accounts().items():
+            user_ok = hmac.compare_digest(request.form.get("username", ""), configured_user)
+            pass_ok = hmac.compare_digest(request.form.get("password", ""), configured_password)
+            if user_ok and pass_ok:
+                matched_role = role
+                break
+        if matched_role:
             session.clear()
             session["authenticated"] = True
+            session["role"] = matched_role
             session["csrf_token"] = secrets.token_urlsafe(32)
             session.permanent = True
+            audit_event("login_success", matched_role)
             return redirect(url_for("index"))
+        audit_event("login_failure")
         time.sleep(0.5)
         return render_template("login.html", error="Invalid username or password."), 401
     return render_template("login.html")
@@ -175,6 +211,7 @@ def health():
     return jsonify({"status": "ok"})
 
 @app.get("/api/splunk/status")
+@require_admin
 @require_auth
 def splunk_status():
     configured = bool(os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN"))
@@ -184,6 +221,7 @@ def splunk_status():
     })
 
 @app.post("/api/splunk/search")
+@require_admin
 @require_auth
 @limiter.limit("10 per minute")
 def splunk_search():
@@ -194,6 +232,7 @@ def splunk_search():
     if not (os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN")):
         return jsonify({"error": "Splunk is not configured."}), 503
     try:
+        audit_event("splunk_saved_search", session.get("role", "unknown"))
         rows = SplunkClient().search(query)
         return jsonify({"results": rows[:200], "count": min(len(rows), 200)})
     except Exception:

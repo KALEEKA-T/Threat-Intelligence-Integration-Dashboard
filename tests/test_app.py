@@ -57,6 +57,27 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get("/").status_code, 302)
 
+    def test_analyst_can_view_dashboard_but_cannot_access_splunk(self):
+        os.environ["DASHBOARD_ANALYST_USERNAME"] = "analyst-test"
+        os.environ["DASHBOARD_ANALYST_PASSWORD"] = "another-test-password-long"
+        dashboard.PUBLIC_DEMO_MODE = False
+        page = self.client.get("/login")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        response = self.client.post("/login", data={"username": "analyst-test", "password": "another-test-password-long", "csrf_token": token})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/api/overview").status_code, 200)
+        self.assertEqual(self.client.get("/api/splunk/status").status_code, 403)
+        os.environ.pop("DASHBOARD_ANALYST_USERNAME", None)
+        os.environ.pop("DASHBOARD_ANALYST_PASSWORD", None)
+
+    def test_admin_can_access_splunk_status_endpoint(self):
+        dashboard.PUBLIC_DEMO_MODE = False
+        page = self.client.get("/login")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        self.client.post("/login", data={"username": "operator-test", "password": "a-test-password-that-is-long", "csrf_token": token})
+        self.assertEqual(self.client.get("/api/splunk/status").status_code, 200)
+
     def test_splunk_status_requires_authentication(self):
         response = self.client.get("/api/splunk/status")
         self.assertEqual(response.status_code, 401)
@@ -68,6 +89,7 @@ class DashboardSecurityTests(unittest.TestCase):
     def test_arbitrary_spl_is_rejected_after_authentication(self):
         with self.client.session_transaction() as sess:
             sess["authenticated"] = True
+            sess["role"] = "admin"
             sess["csrf_token"] = "test-csrf"
         response = self.client.post(
             "/api/splunk/search",
