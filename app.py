@@ -132,7 +132,15 @@ def api_techniques(): return jsonify(load_jsonl("attack_techniques.jsonl"))
 
 @app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "auth_configured": auth_configured(), "mode": "splunk" if os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN") else "demo"})
+    splunk_configured = bool(os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN"))
+    mode = "public-demo" if PUBLIC_DEMO_MODE else ("splunk" if splunk_configured else "demo")
+    return jsonify({
+        "status": "ok",
+        "auth_configured": auth_configured(),
+        "public_demo": PUBLIC_DEMO_MODE,
+        "splunk_configured": splunk_configured,
+        "mode": mode,
+    })
 
 @app.get("/api/splunk/status")
 @require_auth
