@@ -73,7 +73,9 @@ def security_gate():
     public_demo_endpoint = PUBLIC_DEMO_MODE and request.path in PUBLIC_DEMO_PATHS
     if not auth_configured() and request.endpoint not in ("health", "static", "login") and not public_demo_endpoint:
         return jsonify({"error": "Dashboard authentication is not configured"}), 503
-    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and (
+        request.endpoint == "login" or session.get("authenticated")
+    ):
         supplied = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
         expected = session.get("csrf_token", "")
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
