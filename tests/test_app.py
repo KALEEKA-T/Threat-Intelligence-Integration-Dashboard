@@ -1,5 +1,6 @@
 import os
 import unittest
+import re
 from unittest.mock import patch
 
 import app as dashboard
@@ -16,10 +17,12 @@ class DashboardSecurityTests(unittest.TestCase):
             "SPLUNK_TOKEN": "",
         }, clear=False)
         self.env.start()
+        dashboard.PUBLIC_DEMO_MODE = True
         dashboard.app.config.update(TESTING=True, SECRET_KEY="test-secret-key", SESSION_COOKIE_SECURE=False)
         self.client = dashboard.app.test_client()
 
     def tearDown(self):
+        dashboard.PUBLIC_DEMO_MODE = False
         self.env.stop()
 
     def test_public_demo_dashboard_and_read_only_apis(self):
@@ -28,6 +31,31 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/events").status_code, 200)
         self.assertEqual(self.client.get("/api/indicators").status_code, 200)
         self.assertEqual(self.client.get("/api/techniques").status_code, 200)
+
+
+    def test_login_required_when_public_demo_mode_is_disabled(self):
+        dashboard.PUBLIC_DEMO_MODE = False
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+    def test_valid_login_creates_authenticated_session(self):
+        dashboard.PUBLIC_DEMO_MODE = False
+        page = self.client.get("/login")
+        self.assertEqual(page.status_code, 200)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        response = self.client.post("/login", data={"username": "operator-test", "password": "a-test-password-that-is-long", "csrf_token": token})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_logout_clears_authenticated_session(self):
+        dashboard.PUBLIC_DEMO_MODE = False
+        with self.client.session_transaction() as sess:
+            sess["authenticated"] = True
+            sess["csrf_token"] = "logout-csrf"
+        response = self.client.post("/logout", data={"csrf_token": "logout-csrf"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get("/").status_code, 302)
 
     def test_splunk_status_requires_authentication(self):
         response = self.client.get("/api/splunk/status")
