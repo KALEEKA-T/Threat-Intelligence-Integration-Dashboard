@@ -47,11 +47,14 @@ class DashboardSecurityTests(unittest.TestCase):
         response = self.client.post("/login", data={"username": "operator-test", "password": "a-test-password-that-is-long", "csrf_token": token})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get("/").status_code, 200)
+        with self.client.session_transaction() as sess:
+            self.assertEqual(sess.get("role"), "admin")
 
     def test_logout_clears_authenticated_session(self):
         dashboard.PUBLIC_DEMO_MODE = False
         with self.client.session_transaction() as sess:
             sess["authenticated"] = True
+            sess["role"] = "admin"
             sess["csrf_token"] = "logout-csrf"
         response = self.client.post("/logout", data={"csrf_token": "logout-csrf"})
         self.assertEqual(response.status_code, 302)
@@ -67,7 +70,16 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get("/").status_code, 200)
         self.assertEqual(self.client.get("/api/overview").status_code, 200)
+        with self.client.session_transaction() as sess:
+            self.assertEqual(sess.get("role"), "analyst")
+            csrf = sess.get("csrf_token")
         self.assertEqual(self.client.get("/api/splunk/status").status_code, 403)
+        search_response = self.client.post(
+            "/api/splunk/search",
+            json={"search_id": "failed_logins"},
+            headers={"X-CSRF-Token": csrf},
+        )
+        self.assertEqual(search_response.status_code, 403)
         os.environ.pop("DASHBOARD_ANALYST_USERNAME", None)
         os.environ.pop("DASHBOARD_ANALYST_PASSWORD", None)
 
