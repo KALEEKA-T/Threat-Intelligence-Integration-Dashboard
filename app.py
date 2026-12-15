@@ -154,8 +154,6 @@ def login():
     if not auth_configured():
         return render_template("login.html", error="Administrator must configure dashboard credentials."), 503
     if request.method == "POST":
-        user_ok = hmac.compare_digest(request.form.get("username", ""), os.environ["DASHBOARD_USERNAME"])
-        pass_ok = hmac.compare_digest(request.form.get("password", ""), os.environ["DASHBOARD_PASSWORD"])
         matched_role = None
         for role, (configured_user, configured_password) in auth_accounts().items():
             user_ok = hmac.compare_digest(request.form.get("username", ""), configured_user)
