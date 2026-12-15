@@ -20,7 +20,7 @@
     <div class="side-bottom"><span class="status-dot"></span> DEMO ENVIRONMENT <small>v1.0.0</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS CENTER / THREAT MONITORING</div><h1>Threat Intelligence Dashboard</h1></div><div class="top-right"><span class="live"><i></i> AUTHENTICATED OPERATOR SESSION</span><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout-button" type="submit">Sign out</button></form></div></div></header>
+    <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS CENTER / THREAT MONITORING</div><h1>Threat Intelligence Dashboard</h1></div><div class="top-right"><span class="live"><i></i> AUTHENTICATED OPERATOR SESSION</span><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout-button" type="submit">Sign out</button></form></div></header>
     <section id="overview">
       <div class="section-head"><div><h2>Overview</h2><p>Consolidated view of threat indicators and security telemetry</p></div><span class="updated">SYNTHETIC DATASET · DEMO</span></div>
       <div class="metrics">
