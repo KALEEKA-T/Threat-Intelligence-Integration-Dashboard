@@ -1,6 +1,6 @@
 # Render deployment and security configuration
 
-This project is configured for authenticated-by-default operation. The latest `main` commit has a passing GitHub Actions security and route test run.
+This project is configured for authenticated-by-default operation. The RBAC and deployment-hardening branch has a passing GitHub Actions security and route test run. Merge it to `main` before expecting Render to deploy these changes.
 
 ## 1. Render service
 
@@ -27,7 +27,7 @@ Set these in **Render → your Web Service → Environment**. Values are secrets
 | `DASHBOARD_ANALYST_USERNAME` | Optional separate read-only analyst account username. |
 | `DASHBOARD_ANALYST_PASSWORD` | Optional separate read-only analyst password (at least 16 characters). |
 
-The administrator account retains access to approved Splunk saved searches. The optional analyst account can view dashboard data but receives HTTP 403 for administrator-only Splunk endpoints. Configure distinct usernames and passwords for each role.
+The administrator account retains access to approved Splunk saved searches. The optional analyst account can view dashboard data but receives HTTP 403 for administrator-only Splunk endpoints. Configure distinct usernames and passwords for each role. For admin credentials, the existing `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` names remain supported; the explicit `DASHBOARD_ADMIN_USERNAME` / `DASHBOARD_ADMIN_PASSWORD` names are also supported.
 
 Do not use example values or share these values in screenshots, chat, source code, or commit history.
 
