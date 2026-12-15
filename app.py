@@ -15,8 +15,14 @@ app = Flask(__name__)
 # Render terminates HTTPS at its edge; honor its forwarded scheme/host.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 PUBLIC_DEMO_MODE = os.getenv("PUBLIC_DEMO_MODE", "true").lower() == "true"
+flask_secret = os.getenv("FLASK_SECRET_KEY")
+if not flask_secret and os.getenv("RENDER"):
+    raise RuntimeError("FLASK_SECRET_KEY must be configured in Render environment variables.")
+if not flask_secret:
+    flask_secret = secrets.token_urlsafe(48)  # Local-only fallback; changes on each restart.
+
 app.config.update(
-    SECRET_KEY=os.getenv("FLASK_SECRET_KEY", ""),
+    SECRET_KEY=flask_secret,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true").lower() == "true",
     SESSION_COOKIE_SAMESITE="Lax",
