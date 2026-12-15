@@ -1,71 +1,84 @@
 # Threat Intelligence Integration Dashboard
 
-Flask SOC dashboard with synthetic demo data and an optional server-side Splunk REST connector.
+A Flask-based Security Operations Center (SOC) dashboard with a public, read-only showcase mode, synthetic lab telemetry, MITRE ATT&CK reference examples, and an optional server-side Splunk REST connector.
 
-## Authentication and API protections
+## Demo access and security model
 
-- Login is required for the dashboard and all data/API endpoints.
-- Unauthenticated API requests return HTTP 401.
+The application defaults to `PUBLIC_DEMO_MODE=true` so a reviewer can open the dashboard directly without a login. In this mode, only the dashboard page and read-only synthetic-data APIs are public:
+
+- `/`
+- `/api/overview`
+- `/api/events`
+- `/api/indicators`
+- `/api/techniques`
+- `/api/health`
+
+The Splunk status/search endpoints and logout remain protected. The public showcase does not query Splunk and does not expose real operational telemetry.
+
+To switch to authenticated operator mode, set `PUBLIC_DEMO_MODE=false` and configure `FLASK_SECRET_KEY`, `DASHBOARD_USERNAME`, and `DASHBOARD_PASSWORD`. In that mode, the dashboard and data APIs require login.
+
+Security controls:
 - Session cookies are HttpOnly, Secure by default, SameSite=Lax, and expire after eight hours.
-- CSRF tokens protect login, logout, and POST requests.
+- CSRF tokens protect POST requests, including login and logout.
 - Login and Splunk search endpoints are rate-limited.
-- Arbitrary SPL submitted by a browser is rejected. The client can request only two reviewed server-side saved searches: `failed_logins` and `top_sources`.
-- Splunk tokens remain server-side and are never sent to browser code.
+- Arbitrary SPL from a browser is rejected. Only reviewed server-side saved searches are accepted: `failed_logins` and `top_sources`.
+- Splunk bearer tokens are read only from server environment variables and are never sent to browser code.
+- Splunk search is not part of the public showcase UI.
 
-## Required Render environment variables
+## Render configuration
 
-Set these in Render's service Environment settings. Never commit real secrets.
+For a public read-only portfolio demo, set:
 
-- `FLASK_SECRET_KEY`: long random secret (at least 32 random bytes).
-- `DASHBOARD_USERNAME`: dedicated dashboard username.
-- `DASHBOARD_PASSWORD`: long, unique dashboard password.
-- `COOKIE_SECURE=true`: keep enabled for HTTPS hosting.
-- `SPLUNK_HOST`: HTTPS ngrok URL forwarding to the Caddy proxy.
-- `NGROK_AUTH_USERNAME` and `NGROK_AUTH_PASSWORD`: optional ngrok HTTP Basic Auth credentials; set both only if the ngrok tunnel is configured with `--basic-auth`.
-- `SPLUNK_TOKEN`: dedicated least-privilege Splunk bearer token, sent as the `Authorization: Bearer` header to Splunk.
-- `SPLUNK_VERIFY_SSL=true`: keep enabled.
+- `PUBLIC_DEMO_MODE=true`
+- `COOKIE_SECURE=true`
+- `FLASK_SECRET_KEY`: a long random secret (recommended even in demo mode).
 
-For local HTTP-only development only, set `COOKIE_SECURE=false`. Never use this on a public deployment.
+For authenticated operator mode, additionally set:
+- `DASHBOARD_USERNAME`: a dedicated dashboard username.
+- `DASHBOARD_PASSWORD`: a long, unique password.
 
-Generate a secret locally in PowerShell:
+Only configure the Splunk variables if the Splunk tunnel is running and you intend to enable operator-only Splunk queries:
+- `SPLUNK_HOST`: HTTPS ngrok URL forwarding to the local Caddy proxy.
+- `SPLUNK_TOKEN`: dedicated least-privilege Splunk bearer token.
+- `SPLUNK_VERIFY_SSL=true`: keep TLS verification enabled.
+- `NGROK_AUTH_USERNAME` and `NGROK_AUTH_PASSWORD`: set both only when ngrok is started with matching HTTP Basic Auth credentials.
+
+Never commit secrets or paste them into source code. Rotate credentials if exposed in chat, screenshots, logs, or Git history. Do not use a publicly accessible Splunk tunnel without additional network restrictions and a least-privilege token.
+
+Generate a Flask secret in PowerShell:
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-## Approved Splunk searches
-
-The browser submits a saved-search ID, not SPL text. Add searches only by reviewing fixed query strings in `SAVED_SEARCHES` in `app.py`.
-
-- `failed_logins`: failed authentication events from the previous 24 hours, grouped by source, threshold five.
-- `top_sources`: top 20 source addresses by event count in the previous 24 hours.
-
-## Local setup
+## Local setup (PowerShell)
 
 ```powershell
-python -m venv .venv
-.venv\\Scripts\\Activate.ps1
+py -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-$env:FLASK_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
-$env:DASHBOARD_USERNAME = "your-admin-name"
-$env:DASHBOARD_PASSWORD = "a-long-unique-password"
+$env:PUBLIC_DEMO_MODE = "true"
 $env:COOKIE_SECURE = "false"
+$env:FLASK_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
 python app.py
 ```
 
-Open `http://127.0.0.1:5000/login`.
+Open `http://127.0.0.1:5000`. The local development server is for development only; Render runs Gunicorn via the Procfile.
 
-## Deployment verification
+## Automated tests
 
-1. Add all required variables in Render's Environment settings.
-2. Keep TLS verification enabled; do not disable upstream certificate verification in Caddy.
-3. Verify `/api/health` reports `auth_configured: true`.
-4. Verify unauthenticated `/api/overview` returns 401.
-5. Sign in and verify dashboard APIs work.
-6. Verify an arbitrary `query` field is rejected and only the two approved search IDs are accepted.
-7. Rotate any credential that was pasted into chat, committed, or exposed in screenshots/terminal recordings.
+Run:
+```powershell
+python -m unittest discover -s tests -v
+```
 
-## Data limitations
+The tests cover public demo access, protected Splunk routes, CSRF rejection, and rejection of arbitrary SPL.
 
-Bundled events and indicators are synthetic. The ATT&CK list is a small illustrative subset, not the complete reference set. The project report noted a live MITRE TAXII request returned HTTP 503; this repository does not claim a live TAXII feed.
+## Data provenance and limitations
 
-This is a hardened demo baseline, not a substitute for a security review before production security telemetry.
+- The bundled indicators and events are synthetic lab examples. They are not live threat intelligence and must not be treated as real IOCs.
+- The ATT&CK panel contains four illustrative technique references, not the full MITRE ATT&CK knowledge base.
+- The project report recorded a failed live MITRE TAXII request (HTTP 503); this repository does not claim a live TAXII feed.
+- The sample event timestamps are static demo records, not a live event stream.
+
+This is a portfolio demonstration and hardened starter baseline, not a production SOC platform or a substitute for a security review before ingesting real telemetry.
