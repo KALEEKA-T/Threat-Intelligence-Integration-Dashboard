@@ -35,7 +35,7 @@ Only configure Splunk when the HTTPS endpoint is reachable from Render:
 | `SPLUNK_HOST` | HTTPS base URL of the protected Splunk tunnel; no username, password, query string, or fragment in the URL. |
 | `SPLUNK_TOKEN` | Splunk bearer token. Keep it only in Render's secret environment variables. |
 | `SPLUNK_VERIFY_SSL` | `true` (recommended). |
-| `NGROK_AUTH_USERNAME` | Optional ngrok Basic Auth username. |
+| `NGROK_AUTH_USERNAMENAME` | Optional ngrok Basic Auth username. |
 | `NGROK_AUTH_PASSWORD` | Optional ngrok Basic Auth password; set together with the username. |
 
 The ngrok credentials protect the tunnel endpoint; the Splunk token authenticates to Splunk. They are separate credentials. Do not disable TLS verification for a public deployment.
