@@ -157,27 +157,31 @@ class WazuhIndexerClient:
 
     @staticmethod
     def _normalize(source):
-        rule = source.get("rule") or {}
-        agent = source.get("agent") or {}
-        data = source.get("data") or {}
-        level = int(rule.get("level") or 0)
-        severity = "Critical" if level >= 13 else "High" if level >= 8 else "Medium" if level >= 5 else "Low"
-        description = rule.get("description") or source.get("full_log") or "Wazuh security alert"
-        event_type = description[:180]
-        action = "Denied" if any(word in description.lower() for word in ("failed", "denied", "blocked", "rejected")) else "Detected"
+        wazuh = source.get("wazuh") or {}
+        rule = wazuh.get("rule") or {}
+        agent = wazuh.get("agent") or {}
+        source_ip = (source.get("source") or {}).get("ip", "—")
+        user = (source.get("user") or {}).get("name", "—")
+        level = str(rule.get("level") or "low").lower()
+        severity = level.capitalize() if level in ("informational", "low", "medium", "high", "critical") else "Low"
+        description = rule.get("title") or source.get("message") or "Wazuh security finding"
+        event = source.get("event") or {}
+        outcome = str(event.get("outcome", "")).lower()
+        event_action = str(event.get("action", "")).lower()
+        action = "Denied" if outcome == "failure" or any(word in event_action for word in ("deny", "block", "reject")) else "Detected"
         return {
             "timestamp": source.get("@timestamp", ""),
-            "source_ip": data.get("srcip") or data.get("src_ip") or "—",
-            "event_type": event_type,
-            "user": data.get("dstuser") or data.get("srcuser") or data.get("user") or "—",
+            "source_ip": source_ip,
+            "event_type": str(description)[:180],
+            "user": user,
             "action": action,
             "severity": severity,
             "agent_name": agent.get("name", "—"),
             "agent_id": agent.get("id", "000"),
             "rule_id": str(rule.get("id", "")),
             "rule_level": level,
-            "location": source.get("location", ""),
-            "details": (source.get("full_log") or description)[:1000],
+            "location": (wazuh.get("protocol") or {}).get("location", ""),
+            "details": str(source.get("message") or description)[:1000],
         }
 
     def check_connection(self):
