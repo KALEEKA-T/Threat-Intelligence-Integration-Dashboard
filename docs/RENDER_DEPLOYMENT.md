@@ -1,65 +1,87 @@
-# Render deployment and security configuration
+# Render deployment and Wazuh integration
 
-The Admin/Analyst role-based access control and deployment-hardening changes are merged into `main`. GitHub Actions validates the application and security routes on pushes and pull requests. Render deploys from `main` when auto-deploy is enabled.
+The dashboard retains its Flask session security and Admin/Analyst roles. Wazuh integration is read-only: the Manager API supplies agent inventory, while the Indexer API supplies searchable alerts.
 
 ## 1. Render service
 
 - Repository: `KALEEKA-T/Threat-Intelligence-Integration-Dashboard`
-- Branch: `main`
+- Branch: merge the reviewed Wazuh integration branch into `main`
 - Runtime: Python
 - Build command: `pip install -r requirements.txt`
 - Start command: `gunicorn app:app`
 
-After pushing to `main`, Render should deploy the new commit automatically when auto-deploy is enabled. Otherwise use **Manual Deploy → Deploy latest commit**.
+## 2. Dashboard environment variables
 
-## 2. Required Render environment variables
+Set these in **Render → Web Service → Environment**. Do not commit real values.
 
-Set these in **Render → your Web Service → Environment**. Values are secrets and must not be committed to GitHub.
-
-| Key | Value / requirement |
+| Key | Requirement |
 |---|---|
-| `FLASK_SECRET_KEY` | A long, random, persistent secret (do not rotate on every deploy; doing so invalidates sessions). |
-| `DASHBOARD_USERNAME` | Your chosen administrator username (legacy-compatible). Alternatively use `DASHBOARD_ADMIN_USERNAME`. |
-| `DASHBOARD_PASSWORD` | A unique administrator password of at least 16 characters (legacy-compatible). Alternatively use `DASHBOARD_ADMIN_PASSWORD`. |
-| `PUBLIC_DEMO_MODE` | `false` for authenticated-only dashboard access. |
+| `FLASK_SECRET_KEY` | Long, random, persistent secret. |
+| `DASHBOARD_ADMIN_USERNAME` | Unique dashboard administrator username. |
+| `DASHBOARD_ADMIN_PASSWORD` | Unique administrator password (16+ characters). |
+| `DASHBOARD_ANALYST_USERNAME` | Optional read-only analyst username. |
+| `DASHBOARD_ANALYST_PASSWORD` | Optional analyst password (16+ characters). |
+| `PUBLIC_DEMO_MODE` | `false` for authenticated-only access. |
 | `COOKIE_SECURE` | `true` on Render HTTPS. |
-| `DASHBOARD_ANALYST_USERNAME` | Optional separate read-only analyst account username. |
-| `DASHBOARD_ANALYST_PASSWORD` | Optional separate read-only analyst password (at least 16 characters). |
 
-The administrator account retains access to approved Splunk saved searches. The optional analyst account can view dashboard data but receives HTTP 403 for administrator-only Splunk endpoints. Configure distinct usernames and passwords for each role. For admin credentials, the existing `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` names remain supported; the explicit `DASHBOARD_ADMIN_USERNAME` / `DASHBOARD_ADMIN_PASSWORD` names are also supported.
+The legacy `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` aliases remain supported for the administrator.
 
-Do not use example values or share these values in screenshots, chat, source code, or commit history.
+## 3. Wazuh connectivity
 
-## 3. Optional Splunk connector
+Render cannot reach a Wazuh service bound to `127.0.0.1` inside your VirtualBox guest. The manager and indexer must each have a secure HTTPS route reachable from Render.
 
-Only configure Splunk when the HTTPS endpoint is reachable from Render:
+Required variables:
 
-| Key | Value / requirement |
+| Key | Purpose |
 |---|---|
-| `SPLUNK_HOST` | HTTPS base URL of the protected Splunk tunnel; no username, password, query string, or fragment in the URL. |
-| `SPLUNK_TOKEN` | Splunk bearer token. Keep it only in Render's secret environment variables. |
-| `SPLUNK_VERIFY_SSL` | `true` (recommended). |
-| `NGROK_AUTH_USERNAME` | Optional ngrok Basic Auth username. |
-| `NGROK_AUTH_PASSWORD` | Optional ngrok Basic Auth password; set together with the username. |
+| `WAZUH_API_URL` | HTTPS base URL for Wazuh Manager API (normally port 55000). |
+| `WAZUH_API_USERNAME` | Dedicated read-only Wazuh API user. |
+| `WAZUH_API_PASSWORD` | Password for that API user. |
+| `WAZUH_INDEXER_URL` | HTTPS base URL for Wazuh Indexer API (normally port 9200). |
+| `WAZUH_INDEXER_USERNAME` | Dedicated read-only indexer user. |
+| `WAZUH_INDEXER_PASSWORD` | Password for that indexer user. |
+| `WAZUH_ACCESS_CLIENT_ID` | Optional Cloudflare Access service-token ID. |
+| `WAZUH_ACCESS_CLIENT_SECRET` | Optional Cloudflare Access service-token secret. |
+| `WAZUH_VERIFY_SSL` | Keep `true`. |
+| `WAZUH_CA_BUNDLE` | Optional path to a trusted CA bundle if the endpoint uses a private CA. |
 
-The ngrok credentials protect the tunnel endpoint; the Splunk token authenticates to Splunk. They are separate credentials. Do not disable TLS verification for a public deployment.
+Configure both Cloudflare Access service-token variables together or leave both empty. The connector sends them as Access headers. Never put credentials or tokens in the repository, browser JavaScript, screenshots, or chat.
 
-The dashboard only accepts predefined saved-search IDs. Arbitrary SPL submitted by a browser is rejected. Splunk search endpoints require an authenticated dashboard session and CSRF token.
+### Network security requirements
 
-## 4. Verify after deployment
+1. Do not expose ports 55000 or 9200 directly to the public internet.
+2. Use a private tunnel with authentication (for example, Cloudflare Tunnel protected by Cloudflare Access service authentication).
+3. Restrict the tunnel to the two required HTTPS services and only the Render client identity.
+4. Create dedicated read-only identities. Do not use the Wazuh `admin` dashboard account or Indexer superuser for the application.
+5. Keep TLS certificate verification enabled. Install the appropriate CA certificate rather than disabling verification.
+6. Keep the Wazuh API and Indexer bound to loopback or a private interface; do not widen their listen addresses just to make Render connect.
 
-1. Open the Render service URL and confirm it redirects to `/login`.
-2. Sign in with the configured administrator credentials (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD`, or the `DASHBOARD_ADMIN_*` aliases).
-3. Confirm the dashboard loads, the session indicator identifies `ADMIN`, and sign-out returns to the login page.
-4. If analyst credentials are configured, sign in as the analyst and confirm the dashboard loads with an `ANALYST` session indicator.
-5. While signed in as Analyst, confirm `GET /api/splunk/status` and `POST /api/splunk/search` return HTTP 403. While signed out, these endpoints should return HTTP 401.
-6. While signed in as Admin, confirm `/api/splunk/status` is accessible. It should report unconfigured unless both `SPLUNK_HOST` and `SPLUNK_TOKEN` are set.
-7. Open `/api/health`; it should return only `{"status":"ok"}`.
+The manager API provides endpoint inventory. The indexer stores and searches Wazuh alerts. Both connections are required for the complete live dashboard. If neither is configured, the application clearly labels its bundled data as synthetic demo data. If a connector is configured but unreachable, API routes return an error rather than silently presenting demo records as live telemetry.
 
-If login fails after changing environment variables, verify the key names and values in Render, save the changes, wait for the redeploy to finish, then clear cookies for the Render domain or use a private browser window. A changed `FLASK_SECRET_KEY` invalidates existing sessions.
+## 4. Dashboard routes
 
-## 5. Demo data and operational limits
+- `GET /api/health`: minimal health response.
+- `GET /api/wazuh/status`: reports whether each connector is configured; requires dashboard sign-in.
+- `GET /api/agents`: read-only agent inventory.
+- `GET /api/events`: latest Wazuh alerts when Indexer is configured; otherwise synthetic demo events.
+- `GET /api/overview`: summary metrics.
+- `GET /api/wazuh/connection`: live connectivity check; administrator only.
 
-Bundled events and indicators are synthetic demonstration data. The ATT&CK panel is an illustrative subset, not the complete MITRE ATT&CK knowledge base. Do not present this starter dataset as a live threat feed or as a production SOC data source.
+Analysts can view dashboard telemetry but cannot access administrator-only connection diagnostics. The browser cannot supply arbitrary Indexer queries.
 
-Before production use, add persistent rate-limit storage, centralized audit logging, managed secret rotation, monitoring/alerting, and a controlled network path to Splunk. Do not expose the Splunk management API directly to the public internet.
+## 5. Verify after deployment
+
+1. Confirm Render has deployed the merged commit.
+2. Open the Render URL and verify it redirects to `/login`.
+3. Sign in as Admin and verify the Wazuh integration panel reports Manager and Indexer configuration.
+4. Confirm `/api/agents` returns your enrolled endpoints and `/api/events` returns indexed alerts.
+5. Sign in as Analyst and verify the dashboard is readable while `/api/wazuh/connection` returns HTTP 403.
+6. Sign out and verify protected endpoints return HTTP 401.
+7. Confirm `/api/health` returns only `{"status":"ok"}`.
+
+## 6. Operational limitations
+
+- Render free instances may sleep when idle; first request may be delayed.
+- The local VirtualBox VM must be running for live telemetry to be available.
+- Bundled IOC records and ATT&CK references remain illustrative demo data. They are not a live threat-intelligence feed.
+- This is a portfolio lab, not a production SOC platform. Add persistent rate limiting, centralized audit logging, alert retention policies, monitoring, and a formal security review before production use.

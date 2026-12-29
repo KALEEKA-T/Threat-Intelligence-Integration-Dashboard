@@ -16,28 +16,32 @@
     <a class="nav" href="#events">⌁ <span>Security Events</span></a>
     <a class="nav" href="#indicators">◎ <span>IOC Inventory</span></a>
     <a class="nav" href="#attack">⌘ <span>MITRE ATT&CK</span></a>
-    <a class="nav" href="#splunk">⌕ <span>Splunk Search</span></a>
+    <a class="nav" href="#agents">♙ <span>Wazuh Agents</span></a>
+    <a class="nav" href="#wazuh">⌕ <span>Wazuh Integration</span></a>
     <div class="side-bottom"><span class="status-dot"></span> DEMO ENVIRONMENT <small>v1.0.0</small></div>
   </aside>
   <main class="main">
     <header class="topbar"><div><div class="eyebrow">SECURITY OPERATIONS CENTER / THREAT MONITORING</div><h1>Threat Intelligence Dashboard</h1></div><div class="top-right"><span class="live"><i></i> {{ session.get('role', 'operator')|upper }} SESSION</span><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout-button" type="submit">Sign out</button></form></div></header>
     <section id="overview">
-      <div class="section-head"><div><h2>Overview</h2><p>Consolidated view of threat indicators and security telemetry</p></div><span class="updated">SYNTHETIC DATASET · DEMO</span></div>
+      <div class="section-head"><div><h2>Overview</h2><p>Consolidated view of threat indicators and security telemetry</p></div><span class="updated" id="dataSource">CHECKING DATA SOURCE</span></div>
       <div class="metrics">
         <article class="metric"><div class="metric-top">THREAT INDICATORS <span>◎</span></div><strong id="iocCount">—</strong><small>Tracked IOCs</small></article>
         <article class="metric"><div class="metric-top">SECURITY EVENTS <span>⌁</span></div><strong id="eventCount">—</strong><small>Indexed demo events</small></article>
         <article class="metric"><div class="metric-top">FAILED LOGINS <span>⚑</span></div><strong id="failedCount">—</strong><small>Authentication failures</small></article>
         <article class="metric"><div class="metric-top">BLOCKED EVENTS <span>⛨</span></div><strong id="blockedCount">—</strong><small>Denied connections / actions</small></article>
+        <article class="metric"><div class="metric-top">ENROLLED AGENTS <span>♙</span></div><strong id="agentCount">—</strong><small>Registered endpoints</small></article>
+        <article class="metric"><div class="metric-top">ACTIVE AGENTS <span>●</span></div><strong id="activeAgentCount">—</strong><small>Currently connected endpoints</small></article>
       </div>
     </section>
     <section class="chart-grid">
-      <article class="panel"><div class="panel-head"><div><h3>Event Severity</h3><p>Distribution across the demo event set</p></div><span class="tag">TELEMETRY</span></div><div class="chart-wrap"><canvas id="severityChart"></canvas></div></article>
-      <article class="panel"><div class="panel-head"><div><h3>Event Outcomes</h3><p>Allowed versus denied activity</p></div><span class="tag">ACTIVITY</span></div><div class="chart-wrap"><canvas id="outcomeChart"></canvas></div></article>
+      <article class="panel"><div class="panel-head"><div><h3>Event Severity</h3><p>Distribution across the current event set</p></div><span class="tag">TELEMETRY</span></div><div class="chart-wrap"><canvas id="severityChart"></canvas></div></article>
+      <article class="panel"><div class="panel-head"><div><h3>Event Outcomes</h3><p>Detected versus denied activity</p></div><span class="tag">ACTIVITY</span></div><div class="chart-wrap"><canvas id="outcomeChart"></canvas></div></article>
     </section>
-    <section id="events" class="panel section-panel"><div class="panel-head"><div><h3>Security Event Stream</h3><p>Latest synthetic authentication and network events</p></div><span class="tag">6 EVENTS</span></div><div class="table-wrap"><table><thead><tr><th>TIMESTAMP</th><th>SOURCE IP</th><th>EVENT</th><th>USER</th><th>ACTION</th><th>SEVERITY</th></tr></thead><tbody id="eventRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+    <section id="events" class="panel section-panel"><div class="panel-head"><div><h3>Security Event Stream</h3><p>Latest alerts from Wazuh Indexer or labelled demo records</p></div><span class="tag" id="eventTag">EVENTS</span></div><div class="table-wrap"><table><thead><tr><th>TIMESTAMP</th><th>SOURCE IP</th><th>EVENT</th><th>USER</th><th>ACTION</th><th>SEVERITY</th></tr></thead><tbody id="eventRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+    <section id="agents" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Agent Inventory</h3><p>Registered endpoints reporting to the Wazuh Manager</p></div><span class="tag">ENDPOINTS</span></div><div class="table-wrap"><table><thead><tr><th>AGENT ID</th><th>HOSTNAME</th><th>IP ADDRESS</th><th>OPERATING SYSTEM</th><th>VERSION</th><th>STATUS</th><th>LAST KEEPALIVE</th></tr></thead><tbody id="agentRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>
     <section id="indicators" class="panel section-panel"><div class="panel-head"><div><h3>IOC Inventory</h3><p>Indicators available for correlation and investigation</p></div><span class="tag">5 INDICATORS</span></div><div class="table-wrap"><table><thead><tr><th>INDICATOR</th><th>TYPE</th><th>SOURCE</th><th>CONFIDENCE</th><th>SEVERITY</th></tr></thead><tbody id="iocRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
     <section id="attack" class="panel section-panel"><div class="panel-head"><div><h3>MITRE ATT&CK Reference</h3><p>Illustrative technique mappings for investigation context</p></div><span class="tag">REFERENCE</span></div><div class="tech-grid" id="techRows"></div><p class="note">This is a small illustrative subset, not the complete ATT&CK knowledge base.</p></section>
-    <section id="splunk" class="panel section-panel"><div class="panel-head"><div><h3>Splunk Search</h3><p>Administrator-only SIEM integration</p></div><span class="tag">ADMIN ONLY</span></div><div class="search-status">Only an authenticated administrator can access approved Splunk saved searches. This demo view does not expose arbitrary SPL.</div></section>
+    <section id="wazuh" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Integration</h3><p>Live security telemetry and endpoint monitoring</p></div><span class="tag">READ-ONLY CONNECTOR</span></div><div class="search-status" id="wazuhStatus">Checking Wazuh configuration…</div><p class="note">Manager API provides agent inventory. Indexer API provides searchable alerts. Demo records are used only when the corresponding live connector is not configured.</p></section>
     <footer>THREAT INTELLIGENCE INTEGRATION DASHBOARD <span>BUILT FOR SECURITY ANALYSIS · DEMO ONLY</span></footer>
   </main>
 </div>
@@ -47,12 +51,18 @@ const esc = v => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').
 const get = async u => { const r=await fetch(u); if(!r.ok) throw new Error('Request failed: '+r.status); return r.json(); };
 function severity(s){const v=esc(s);return '<span class="pill '+v.toLowerCase()+'">'+v+'</span>'}
 async function init(){
-  const [o,e,i,t]=await Promise.all([get('/api/overview'),get('/api/events'),get('/api/indicators'),get('/api/techniques')]);
+  const [o,e,i,t,a,w]=await Promise.all([get('/api/overview'),get('/api/events'),get('/api/indicators'),get('/api/techniques'),get('/api/agents'),get('/api/wazuh/status')]);
   document.getElementById('iocCount').textContent=o.indicator_count;
   document.getElementById('eventCount').textContent=o.event_count;
   document.getElementById('failedCount').textContent=o.failed_logins;
   document.getElementById('blockedCount').textContent=o.blocked_events;
+  document.getElementById('agentCount').textContent=o.agent_count ?? a.length;
+  document.getElementById('activeAgentCount').textContent=o.active_agents ?? a.filter(x=>x.status==='active').length;
+  document.getElementById('dataSource').textContent=o.data_source==='wazuh_live'?'LIVE WAZUH TELEMETRY':'SYNTHETIC DEMO DATA';
+  document.getElementById('wazuhStatus').textContent='Manager API: '+(w.manager_configured?'configured':'not configured')+' · Indexer API: '+(w.indexer_configured?'configured':'not configured');
+  document.getElementById('eventTag').textContent=e.length+' EVENTS';
   document.getElementById('eventRows').innerHTML=e.map(x=>'<tr><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
+  document.getElementById('agentRows').innerHTML=a.length?a.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc((x.os||{}).name||'—')+'</td><td>'+esc(x.version||'—')+'</td><td>'+severity(x.status)+'</td><td>'+esc(x.lastKeepAlive||'—')+'</td></tr>').join(''):'<tr><td colspan="7">No live agent data configured.</td></tr>';
   document.getElementById('iocRows').innerHTML=i.map(x=>'<tr><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
   document.getElementById('techRows').innerHTML=t.map(x=>'<article class="tech"><b>'+esc(x.id)+'</b><h4>'+esc(x.name)+'</h4><small>'+esc(x.tactic)+'</small><p>'+esc(x.description)+'</p></article>').join('');
   new Chart(document.getElementById('severityChart'),{type:'bar',data:{labels:Object.keys(o.severity_counts),datasets:[{label:'Events',data:Object.values(o.severity_counts),backgroundColor:['#f16c6c','#e9b65b','#54c5a1'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#253244'}}}}});
