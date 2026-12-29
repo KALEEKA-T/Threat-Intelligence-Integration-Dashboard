@@ -1,6 +1,6 @@
 # Threat Intelligence Integration Dashboard
 
-**A security-operations dashboard demonstrating threat-indicator triage, security-event monitoring, MITRE ATT&CK context, secure operator access, and controlled Splunk integration.**
+**A security-operations dashboard demonstrating threat-indicator triage, security-event monitoring, MITRE ATT&CK context, secure operator access, and controlled Wazuh integration.**
 
 <p align="center">
   <a href="https://threat-intelligence-integration-dashboard.onrender.com/"><strong>🚀 Open Live Dashboard</strong></a>
@@ -24,7 +24,7 @@
 | Security | Session authentication, CSRF protection, secure cookie settings, rate limits, security headers |
 | Threat data | Clearly labelled synthetic IOC and security-event datasets |
 | Threat framework | MITRE ATT&CK technique references (illustrative subset) |
-| SIEM integration | Optional Splunk REST API connector using server-side bearer token |
+| SIEM integration | Optional read-only Wazuh Manager API and Indexer API connectors |
 | Automation | GitHub Actions security and application tests |
 
 ## What the dashboard demonstrates
@@ -33,22 +33,22 @@
 - **Security event monitoring:** inspect the bundled event records and their severity and outcomes.
 - **IOC inventory:** review IP and domain indicators with source, confidence, severity, and description.
 - **MITRE ATT&CK context:** relate example activity to selected ATT&CK technique IDs and tactics.
-- **Splunk integration:** optional server-side connector with two reviewed saved searches: failed-login activity and top event sources.
-- **Role-based access:** separate administrator and optional read-only analyst accounts; analyst sessions cannot access Splunk status or saved-search endpoints.
+- **Wazuh integration:** optional server-side connectors for live agent inventory and indexed security alerts.
+- **Role-based access:** separate administrator and optional read-only analyst accounts; analyst sessions cannot access administrator-only integration diagnostics.
 - **Operator sign-in:** authenticated-by-default dashboard access with a protected logout flow.
-- **API endpoints:** JSON endpoints for dashboard overview, events, indicators, techniques, Splunk status, and health.
+- **API endpoints:** JSON endpoints for dashboard overview, events, indicators, techniques, Wazuh connection diagnostics, and health.
 
 ## Security engineering
 
 Security is part of the application design, not just the hosting configuration.
 
 - **Authenticated by default:** private operator mode is the default. Configure a dashboard username and password in Render; no default credentials are shipped.
-- **Role enforcement:** Admin and Analyst sessions are distinguished server-side; Splunk status and saved-search routes require the Admin role.
+- **Role enforcement:** Admin and Analyst sessions are distinguished server-side; Wazuh status and saved-search routes require the Admin role.
 - **Session protection:** HttpOnly, Secure-by-default, SameSite=Lax cookies and an eight-hour session lifetime.
 - **CSRF protection:** state-changing requests, including login and logout, require a session CSRF token.
-- **Rate limiting:** login and Splunk search routes have additional endpoint-specific limits.
-- **Restricted SIEM queries:** browser-submitted arbitrary SPL is rejected. The backend maps approved search IDs to fixed, reviewed SPL strings.
-- **Secret handling:** Splunk bearer token and dashboard credentials are read from server environment variables, never embedded in frontend code.
+- **Rate limiting:** login has additional endpoint-specific limits.
+- **Read-only SIEM access:** the browser cannot submit arbitrary indexer queries; the backend issues a fixed, bounded alert search.
+- **Secret handling:** Wazuh API and Indexer credentials are read from server environment variables, never embedded in frontend code.
 - **Transport and response hardening:** HTTPS-only Splunk target validation, redirect refusal for credential-bearing requests, and security response headers.
 - **Least-disclosure health endpoint:** health check returns a minimal status and does not expose configuration or secrets.
 
@@ -65,7 +65,7 @@ flowchart LR
     E --> F[(Synthetic JSONL Demo Data)]
     C --> G[Saved Search Allowlist]
     G --> H[Splunk REST Connector]
-    H -->|HTTPS + Bearer Token| I[Splunk via Protected Tunnel]
+    H -->|HTTPS + Bearer Token| I[Wazuh Manager API / Indexer API]
     J[GitHub Repository] --> K[GitHub Actions Tests]
     J -->|Deploy from main| B
 ```
@@ -74,7 +74,7 @@ flowchart LR
 
 - **Backend:** Python, Flask
 - **WSGI server:** Gunicorn
-- **HTTP / SIEM client:** Requests, Splunk REST API
+- **HTTP / SIEM client:** Requests, Wazuh REST APIs
 - **Abuse protection:** Flask-Limiter
 - **Frontend:** HTML, CSS, JavaScript
 - **Hosting:** Render
@@ -85,7 +85,7 @@ flowchart LR
 ```text
 .
 ├── app.py                     # Flask routes, auth, API and security controls
-├── splunk_client.py           # Server-side Splunk REST client
+├── wazuh_client.py            # Read-only Wazuh Manager and Indexer clients
 ├── collector.py               # Regenerates synthetic demonstration data
 ├── data/
 │   ├── threat_intel.jsonl     # Synthetic IOC records
@@ -93,7 +93,7 @@ flowchart LR
 │   └── attack_techniques.jsonl# Illustrative ATT&CK references
 ├── templates/                 # Dashboard and sign-in templates
 ├── static/                    # Dashboard styles and client-side assets
-├── splunk/                    # Example saved-search definitions
+├── docs/                      # Hosting, secure tunnel, and setup guides
 ├── tests/                     # Automated application/security tests
 ├── docs/
 │   └── RENDER_DEPLOYMENT.md   # Hosting and environment setup
@@ -133,11 +133,7 @@ The service is configured to deploy from the `main` branch.
 - **Start command:** `gunicorn app:app`
 - **Required variables:** `FLASK_SECRET_KEY`, `DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`, `PUBLIC_DEMO_MODE=false`, `COOKIE_SECURE=true`
 
-Optional Splunk variables:
-- `SPLUNK_HOST`: HTTPS base URL of the protected tunnel.
-- `SPLUNK_TOKEN`: dedicated least-privilege Splunk bearer token.
-- `SPLUNK_VERIFY_SSL=true`: keep certificate verification enabled.
-- `NGROK_AUTH_USERNAME` and `NGROK_AUTH_PASSWORD`: optional tunnel Basic Auth credentials; configure both or neither.
+Optional Wazuh variables are documented in `.env.example` and `docs/RENDER_DEPLOYMENT.md`. Both the Manager API (agent inventory) and Indexer API (security alerts) need a secure HTTPS route reachable from Render. Use dedicated read-only accounts and keep TLS verification enabled.
 
 Never commit secrets. Full instructions and verification steps: [Render deployment guide](docs/RENDER_DEPLOYMENT.md).
 
@@ -157,7 +153,7 @@ GitHub Actions runs the repository's automated checks on pushes and pull request
 - The ATT&CK panel contains four illustrative technique references, not the complete MITRE ATT&CK knowledge base.
 - The project report recorded a failed live MITRE TAXII request (HTTP 503); this repository does not claim that a live TAXII feed is connected.
 - The bundled timestamps are static demonstration records, not a live event stream.
-- Splunk is optional and is only active when the operator configures a reachable HTTPS endpoint and a valid server-side token.
+- Wazuh is optional and is only active when the operator configures reachable HTTPS Manager and Indexer endpoints with read-only credentials.
 
 ## Roadmap
 
