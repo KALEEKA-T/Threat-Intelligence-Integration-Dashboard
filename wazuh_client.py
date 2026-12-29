@@ -105,7 +105,9 @@ class WazuhManagerClient:
             raise WazuhConnectionError("Wazuh Manager API returned invalid JSON.") from exc
 
     def get_agents(self):
-        payload = self._request("GET", "/agents?limit=500&select=id,name,ip,status,version,os,group,lastKeepAlive")
+        # Avoid restrictive field projections: supported agent fields vary by Wazuh API version.
+        # An unknown select field can make the complete inventory request fail with HTTP 400.
+        payload = self._request("GET", "/agents?limit=500")
         data = payload.get("data", {})
         return data.get("affected_items", [])
 
