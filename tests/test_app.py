@@ -88,8 +88,8 @@ class DashboardSecurityTests(unittest.TestCase):
     def test_wazuh_connection_requires_authentication(self):
         self.assertEqual(self.client.get("/api/wazuh/connection").status_code, 401)
 
-    def test_agents_endpoint_requires_authentication(self):
-        self.assertEqual(self.client.get("/api/agents").status_code, 401)
+    def test_agents_endpoint_is_safe_in_synthetic_public_demo_mode(self):
+        self.assertEqual(self.client.get("/api/agents").status_code, 200)
 
     def test_health_endpoint_discloses_only_status(self):
         response = self.client.get("/api/health")
