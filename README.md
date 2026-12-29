@@ -57,6 +57,8 @@ The Manager API supplies endpoint inventory. The Indexer stores normalized event
 ├── templates/            # Dashboard and login pages
 ├── static/               # Dashboard styling
 ├── tests/                # Application and access-control tests
+├── deploy/
+│   └── Caddyfile         # Optional guarded local reverse proxy for a lab tunnel
 ├── docs/
 │   └── RENDER_DEPLOYMENT.md
 ├── .env.example
@@ -93,7 +95,7 @@ Two secure HTTPS connections are required for full live functionality:
 1. Wazuh Manager API, normally port 55000, for enrolled agents.
 2. Wazuh Indexer API, normally port 9200, for findings.
 
-Use dedicated read-only identities and an authenticated private tunnel (for example, Cloudflare Tunnel with Cloudflare Access service authentication). Do not expose ports 55000 or 9200 directly to the public internet. Keep TLS verification enabled and supply a trusted CA bundle when needed. Never commit secrets.
+Use dedicated read-only identities and an authenticated private tunnel. For a VirtualBox lab, the repository includes a Caddy reverse proxy example that can be reached through an ngrok HTTPS endpoint using a separate shared header secret. Do not expose ports 55000 or 9200 directly to the public internet. Keep TLS verification enabled and supply a trusted CA bundle when needed. Never commit secrets.
 
 The Render service cannot reach a VirtualBox guest's `127.0.0.1`; the tunnel must provide a secure route from Render to the VM. The VM must remain powered on for live data.
 
