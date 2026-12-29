@@ -38,7 +38,7 @@ limiter = Limiter(
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
 )
 
-PUBLIC_DEMO_PATHS = {"/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques"}
+PUBLIC_DEMO_PATHS = {"/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques", "/api/agents", "/api/wazuh/status"}
 
 def auth_accounts():
     """Return configured role accounts; legacy DASHBOARD_* variables remain the admin account."""
@@ -75,7 +75,7 @@ def require_auth(fn):
     @wraps(fn)
     def wrapped(*args, **kwargs):
         # Only fixed, bundled synthetic data is available without a session.
-        public_read_only = PUBLIC_DEMO_MODE and request.path in PUBLIC_DEMO_PATHS
+        public_read_only = PUBLIC_DEMO_MODE and request.path in PUBLIC_DEMO_PATHS and not (WazuhManagerClient.is_configured() or WazuhIndexerClient.is_configured())
         if not session.get("authenticated") and not public_read_only:
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Authentication required"}), 401
@@ -94,7 +94,7 @@ def inject_csrf():
 
 @app.before_request
 def security_gate():
-    public_demo_endpoint = PUBLIC_DEMO_MODE and request.path in PUBLIC_DEMO_PATHS
+    public_demo_endpoint = PUBLIC_DEMO_MODE and request.path in PUBLIC_DEMO_PATHS and not (WazuhManagerClient.is_configured() or WazuhIndexerClient.is_configured())
     if not auth_configured() and request.endpoint not in ("health", "static", "login") and not public_demo_endpoint:
         return jsonify({"error": "Dashboard authentication is not configured"}), 503
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and (
