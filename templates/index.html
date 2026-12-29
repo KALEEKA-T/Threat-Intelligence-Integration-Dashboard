@@ -37,63 +37,78 @@
       <article class="panel"><div class="panel-head"><div><h3>Event Severity</h3><p>Distribution across the current event set</p></div><span class="tag">TELEMETRY</span></div><div class="chart-wrap"><canvas id="severityChart"></canvas></div></article>
       <article class="panel"><div class="panel-head"><div><h3>Event Outcomes</h3><p>Detected versus denied activity</p></div><span class="tag">ACTIVITY</span></div><div class="chart-wrap"><canvas id="outcomeChart"></canvas></div></article>
     </section>
-    <section id="events" class="panel section-panel"><div class="panel-head"><div><h3>Security Event Stream</h3><p>Latest alerts from Wazuh Indexer or labelled demo records</p></div><span class="tag" id="eventTag">EVENTS</span></div><div class="table-wrap"><table><thead><tr><th>TIMESTAMP</th><th>SOURCE IP</th><th>EVENT</th><th>USER</th><th>ACTION</th><th>SEVERITY</th></tr></thead><tbody id="eventRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
-    <section id="agents" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Agent Inventory</h3><p>Registered endpoints reporting to the Wazuh Manager</p></div><span class="tag">ENDPOINTS</span></div><div class="table-wrap"><table><thead><tr><th>AGENT ID</th><th>HOSTNAME</th><th>IP ADDRESS</th><th>OPERATING SYSTEM</th><th>VERSION</th><th>STATUS</th><th>LAST KEEPALIVE</th></tr></thead><tbody id="agentRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>
-    <section id="indicators" class="panel section-panel"><div class="panel-head"><div><h3>IOC Inventory</h3><p>Indicators available for correlation and investigation</p></div><span class="tag">5 INDICATORS</span></div><div class="table-wrap"><table><thead><tr><th>INDICATOR</th><th>TYPE</th><th>SOURCE</th><th>CONFIDENCE</th><th>SEVERITY</th></tr></thead><tbody id="iocRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
-    <section id="attack" class="panel section-panel"><div class="panel-head"><div><h3>MITRE ATT&CK Reference</h3><p>Illustrative technique mappings for investigation context</p></div><span class="tag">REFERENCE</span></div><div class="tech-grid" id="techRows"></div><p class="note">This is a small illustrative subset, not the complete ATT&CK knowledge base.</p></section>
+    <section id="events" class="panel section-panel"><div class="panel-head"><div><h3>Security Event Stream</h3><p>Search, filter and open any alert for an analyst investigation</p></div><div class="panel-tools"><input class="table-search" id="eventSearch" placeholder="Search events, IPs, users…" aria-label="Search events"><span class="tag" id="eventTag">EVENTS</span></div></div><div class="table-wrap"><table><thead><tr><th>TIMESTAMP</th><th>SOURCE IP</th><th>EVENT</th><th>USER</th><th>ACTION</th><th>SEVERITY</th></tr></thead><tbody id="eventRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
+    <section id="agents" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Agent Inventory</h3><p>Registered endpoints reporting to the Wazuh Manager · select an endpoint to inspect it</p></div><div class="panel-tools"><input class="table-search" id="agentSearch" placeholder="Search hostname, IP, status…" aria-label="Search agents"><span class="tag">ENDPOINTS</span></div></div><div class="table-wrap"><table><thead><tr><th>AGENT ID</th><th>HOSTNAME</th><th>IP ADDRESS</th><th>OPERATING SYSTEM</th><th>VERSION</th><th>STATUS</th><th>LAST KEEPALIVE</th></tr></thead><tbody id="agentRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>
+    <section id="indicators" class="panel section-panel"><div class="panel-head"><div><h3>IOC Inventory</h3><p>Search indicators and open each IOC for enrichment and triage context</p></div><div class="panel-tools"><input class="table-search" id="iocSearch" placeholder="Search IOC, type, source…" aria-label="Search indicators"><span class="tag" id="iocTag">IOC REFERENCE</span></div></div><div class="table-wrap"><table><thead><tr><th>INDICATOR</th><th>TYPE</th><th>SOURCE</th><th>CONFIDENCE</th><th>SEVERITY</th></tr></thead><tbody id="iocRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
+    <section id="attack" class="panel section-panel"><div class="panel-head"><div><h3>MITRE ATT&CK Reference</h3><p>Select a technique to inspect its tactic, detection context and investigation questions</p></div><span class="tag">REFERENCE</span></div><div class="tech-grid" id="techRows"></div><p class="note">This is a small illustrative subset, not the complete ATT&CK knowledge base.</p></section>
     <section id="wazuh" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Integration</h3><p>Live security telemetry and endpoint monitoring</p></div><span class="tag">READ-ONLY CONNECTOR</span></div><div class="search-status" id="wazuhStatus">Checking Wazuh configuration…</div><p class="note">Manager API provides agent inventory. Indexer API provides searchable alerts. Demo records are used only when the corresponding live connector is not configured.</p></section>
-    <footer>THREAT INTELLIGENCE INTEGRATION DASHBOARD <span>BUILT FOR SECURITY ANALYSIS · DEMO ONLY</span></footer>
+    <footer>THREAT INTELLIGENCE INTEGRATION DASHBOARD <span>READ-ONLY SOC WORKSPACE · DATA PROVENANCE LABELLED</span></footer>
   </main>
 </div>
 <script>
-const csrfToken = {{ csrf_token()|tojson }};
-const esc = v => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
-const get = async u => { const r=await fetch(u,{credentials:'same-origin',cache:'no-store'}); let data; try{data=await r.json()}catch{data={}} if(!r.ok) throw new Error(data.error || ('HTTP '+r.status)); return data; };
-const settled = async u => { try{return {ok:true,data:await get(u)}}catch(e){return {ok:false,error:e.message}} };
-function severity(s){const v=esc(s);return '<span class="pill '+v.toLowerCase()+'">'+v+'</span>'}
-function setText(id,value){const el=document.getElementById(id);if(el)el.textContent=value}
-function setRows(id,html){const el=document.getElementById(id);if(el)el.innerHTML=html}
-async function init(){
-  const [overviewResult,eventsResult,indicatorsResult,techniquesResult,agentsResult,statusResult]=await Promise.all([
-    settled('/api/overview'),settled('/api/events'),settled('/api/indicators'),
-    settled('/api/techniques'),settled('/api/agents'),settled('/api/wazuh/status')
-  ]);
-  const o=overviewResult.ok?overviewResult.data:{};
-  const e=eventsResult.ok?eventsResult.data:[];
-  const i=indicatorsResult.ok?indicatorsResult.data:[];
-  const t=techniquesResult.ok?techniquesResult.data:[];
-  const a=agentsResult.ok?agentsResult.data:[];
-  const w=statusResult.ok?statusResult.data:{};
-  const failed=e.filter(x=>String(x.event_type||'').toLowerCase().includes('failed')||String(x.event_type||'').toLowerCase().includes('authentication')).length;
-  const blocked=e.filter(x=>['denied','blocked'].includes(String(x.action||'').toLowerCase())).length;
-  setText('iocCount',overviewResult.ok?o.indicator_count:i.length);
-  setText('eventCount',eventsResult.ok?e.length:'—');
-  setText('failedCount',eventsResult.ok?(overviewResult.ok?o.failed_logins:failed):'—');
-  setText('blockedCount',eventsResult.ok?(overviewResult.ok?o.blocked_events:blocked):'—');
-  setText('agentCount',agentsResult.ok?(overviewResult.ok?(o.agent_count??a.length):a.length):'—');
-  setText('activeAgentCount',agentsResult.ok?(overviewResult.ok?(o.active_agents??a.filter(x=>x.status==='active').length):a.filter(x=>x.status==='active').length):'—');
-  const live=(w.manager_configured||w.indexer_configured);
-  setText('dataSource',live?'LIVE WAZUH TELEMETRY':'SYNTHETIC DEMO DATA');
-  const managerState=!w.manager_configured?'not configured':(agentsResult.ok?'reachable':'unavailable');
-  const indexerState=!w.indexer_configured?'not configured':(eventsResult.ok?'reachable':'unavailable');
-  const errors=[overviewResult,eventsResult,agentsResult,indicatorsResult,techniquesResult].filter(x=>!x.ok).map(x=>x.error);
-  setText('wazuhStatus','Manager API: '+managerState+' · Indexer API: '+indexerState+(errors.length?' · Data errors: '+[...new Set(errors)].join('; '):''));
-  setText('eventTag',eventsResult.ok?e.length+' EVENTS':'EVENT SOURCE UNAVAILABLE');
-  setRows('eventRows',eventsResult.ok?e.map(x=>'<tr><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+severity(x.severity)+'</td></tr>').join(''):'<tr><td colspan="6">Unable to load Wazuh events: '+esc(eventsResult.error)+'</td></tr>');
-  setRows('agentRows',agentsResult.ok?(a.length?a.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc((x.os||{}).name||'—')+'</td><td>'+esc(x.version||'—')+'</td><td>'+severity(x.status)+'</td><td>'+esc(x.lastKeepAlive||'—')+'</td></tr>').join(''):'<tr><td colspan="7">No registered Wazuh agents returned.</td></tr>'):'<tr><td colspan="7">Unable to load Wazuh agents: '+esc(agentsResult.error)+'</td></tr>');
-  setRows('iocRows',indicatorsResult.ok?i.map(x=>'<tr><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+severity(x.severity)+'</td></tr>').join(''):'<tr><td colspan="5">Unable to load IOC inventory: '+esc(indicatorsResult.error)+'</td></tr>');
-  setRows('techRows',techniquesResult.ok?t.map(x=>'<article class="tech"><b>'+esc(x.id)+'</b><h4>'+esc(x.name)+'</h4><small>'+esc(x.tactic)+'</small><p>'+esc(x.description)+'</p></article>').join(''):'<p>Unable to load ATT&CK techniques: '+esc(techniquesResult.error)+'</p>');
-  const severityCounts=overviewResult.ok?o.severity_counts:e.reduce((acc,x)=>(acc[x.severity||'Unknown']=(acc[x.severity||'Unknown']||0)+1,acc),{});
-  const severityCanvas=document.getElementById('severityChart');
-  if(severityCanvas && Object.keys(severityCounts||{}).length && window.Chart){
-    new Chart(severityCanvas,{type:'bar',data:{labels:Object.keys(severityCounts),datasets:[{label:'Events',data:Object.values(severityCounts),backgroundColor:['#f16c6c','#e9b65b','#54c5a1'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#253244'}}}}});
-  }
-  const outcomeCanvas=document.getElementById('outcomeChart');
-  const counts=e.reduce((acc,x)=>(acc[x.action||'Unknown']=(acc[x.action||'Unknown']||0)+1,acc),{});
-  if(outcomeCanvas && Object.keys(counts).length && window.Chart){
-    new Chart(outcomeCanvas,{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#52c6a0','#ef7777'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
-  }
+const esc = v => String(v ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+const get = async u => { const r=await fetch(u,{credentials:'same-origin',cache:'no-store'}); let d; try{d=await r.json()}catch{d={}} if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; };
+const settled = async u => {try{return {ok:true,data:await get(u)}}catch(e){return {ok:false,error:e.message}}};
+const setText=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+const setRows=(id,v)=>{const e=document.getElementById(id);if(e)e.innerHTML=v};
+const store={events:[],agents:[],iocs:[],techniques:[]};
+const pill=s=>'<span class="pill '+esc(String(s||'unknown').toLowerCase())+'">'+esc(s)+'</span>';
+const jsonRows=(obj)=>Object.entries(obj||{}).map(([k,v])=>'<div class="detail-field"><span>'+esc(k.replaceAll('_',' '))+'</span><b>'+esc(typeof v==='object'?JSON.stringify(v):v)+'</b></div>').join('');
+function openInvestigation(kind,index){
+ const item=store[kind]?.[index]; if(!item)return;
+ const titleMap={events:'Security event investigation',agents:'Endpoint investigation',iocs:'IOC investigation',techniques:'MITRE ATT&CK technique'};
+ const sourceMap={events:item.data_source||'Wazuh Indexer / synthetic feed',agents:'Wazuh Manager API',iocs:item.source||'Bundled IOC reference',techniques:'Bundled ATT&CK reference subset'};
+ setText('modalEyebrow',kind.toUpperCase()+' / ANALYST WORKSPACE');
+ setText('modalTitle',kind==='iocs'?(item.indicator||'IOC'):kind==='agents'?(item.name||'Endpoint'):kind==='techniques'?(item.id+' · '+item.name):item.event_type||'Security event');
+ setText('modalSource',sourceMap[kind]);
+ let summary='';
+ if(kind==='iocs') summary='<div class="detail-callout"><b>What this indicator contains</b><p>'+esc(item.description||'No descriptive context supplied.')+'</p></div><div class="detail-grid">'+jsonRows(item)+'</div><h3>Analyst triage</h3><ul class="investigation-list"><li>Validate the indicator against an approved threat-intelligence source before taking action.</li><li>Search Wazuh events for exact and related observables.</li><li>Check first-seen / last-seen context and identify affected assets.</li><li>Record confidence, evidence, disposition and analyst notes.</li></ul><p class="note">This IOC is a bundled reference record. It is not proof of malicious activity; demo feed records use reserved example values.</p>';
+ else if(kind==='agents') summary='<div class="detail-callout"><b>Endpoint posture</b><p>Review enrollment, connectivity, operating-system details and last keepalive before treating this endpoint as monitored.</p></div><div class="detail-grid">'+jsonRows(item)+'</div><h3>Investigation checklist</h3><ul class="investigation-list"><li>Confirm the endpoint owner and business criticality.</li><li>Review recent alerts associated with this agent ID and hostname.</li><li>Check agent status and last keepalive for telemetry gaps.</li><li>Escalate stale or disconnected agents for endpoint validation.</li></ul>';
+ else if(kind==='events') summary='<div class="detail-callout"><b>Alert interpretation</b><p>'+esc(item.details||item.event_type||'No additional event detail was supplied.')+'</p></div><div class="detail-grid">'+jsonRows(item)+'</div><h3>Analyst next steps</h3><ul class="investigation-list"><li>Validate source, destination, identity and host context.</li><li>Correlate the timestamp with nearby events and the related Wazuh agent.</li><li>Assess severity using evidence and asset criticality.</li><li>Document disposition; do not block or isolate an asset based only on this reference view.</li></ul>';
+ else summary='<div class="detail-callout"><b>Technique context</b><p>'+esc(item.description)+'</p></div><div class="detail-grid">'+jsonRows(item)+'</div><h3>Investigation questions</h3><ul class="investigation-list"><li>Which data sources could evidence this behavior?</li><li>Which hosts, accounts and time windows are in scope?</li><li>What benign explanations should be ruled out?</li><li>What detection logic and response playbook should be validated?</li></ul><p class="note">Technique mappings are illustrative analyst context, not an assertion that this technique was observed.</p>';
+ setRows('modalBody',summary);
+ const m=document.getElementById('investigationModal');m.classList.add('open');m.setAttribute('aria-hidden','false');document.body.classList.add('modal-open');
 }
-init().catch(err=>{setText('wazuhStatus','Dashboard rendering error: '+err.message);console.error('Dashboard initialization failed',err);});
+function closeInvestigation(){const m=document.getElementById('investigationModal');m.classList.remove('open');m.setAttribute('aria-hidden','true');document.body.classList.remove('modal-open')}
+document.getElementById('modalClose').addEventListener('click',closeInvestigation);
+document.getElementById('modalDone').addEventListener('click',closeInvestigation);
+document.getElementById('investigationModal').addEventListener('click',e=>{if(e.target.id==='investigationModal')closeInvestigation()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeInvestigation()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-investigate]');if(b)openInvestigation(b.dataset.kind,Number(b.dataset.index))});
+function filterTable(inputId,bodyId){const input=document.getElementById(inputId);if(!input)return;input.addEventListener('input',()=>{const q=input.value.toLowerCase();document.querySelectorAll('#'+bodyId+' tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))})}
+function render(){
+ setText('iocCount',store.iocs.length);setText('eventCount',store.events.length);
+ const failed=store.events.filter(x=>/failed|authentication/i.test(x.event_type||'')).length;
+ const blocked=store.events.filter(x=>/denied|blocked/i.test(x.action||'')).length;
+ setText('failedCount',failed);setText('blockedCount',blocked);
+ setText('agentCount',store.agents.length);setText('activeAgentCount',store.agents.filter(x=>String(x.status).toLowerCase()==='active').length);
+ setText('iocTag',store.iocs.length+' INDICATORS');
+ setText('eventTag',store.events.length+' EVENTS');
+ setRows('eventRows',store.events.length?store.events.map((x,n)=>'<tr class="clickable-row" data-investigate="1" data-kind="events" data-index="'+n+'"><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+pill(x.severity)+'</td></tr>').join(''):'<tr><td colspan="6">No events returned by the configured source.</td></tr>');
+ setRows('agentRows',store.agents.length?store.agents.map((x,n)=>'<tr class="clickable-row" data-investigate="1" data-kind="agents" data-index="'+n+'"><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc(x.os?.name||'—')+'</td><td>'+esc(x.version)+'</td><td>'+pill(x.status)+'</td><td>'+esc(x.lastKeepAlive)+'</td></tr>').join(''):'<tr><td colspan="7">No live Wazuh agents returned. Check Manager API connectivity.</td></tr>');
+ setRows('iocRows',store.iocs.length?store.iocs.map((x,n)=>'<tr class="clickable-row" data-investigate="1" data-kind="iocs" data-index="'+n+'"><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+pill(x.severity)+'</td></tr>').join(''):'<tr><td colspan="5">No indicators available.</td></tr>');
+ setRows('techRows',store.techniques.map((x,n)=>'<article class="tech clickable-card" role="button" tabindex="0" data-investigate="1" data-kind="techniques" data-index="'+n+'"><b>'+esc(x.id)+'</b><h4>'+esc(x.name)+'</h4><small>'+esc(x.tactic)+'</small><p>'+esc(x.description)+'</p><span class="card-action">OPEN INVESTIGATION ↗</span></article>').join(''));
+ ['eventSearch','agentSearch','iocSearch'].forEach((id,i)=>filterTable(id,['eventRows','agentRows','iocRows'][i]));
+}
+async function init(){
+ const [ev,io,te,ag,st]=await Promise.all([settled('/api/events'),settled('/api/indicators'),settled('/api/techniques'),settled('/api/agents'),settled('/api/wazuh/status')]);
+ store.events=ev.ok&&Array.isArray(ev.data)?ev.data.map(x=>({...x,data_source:st.ok&&st.data.indexer_configured?'Wazuh Indexer':'Synthetic demo feed'})):[];
+ store.iocs=io.ok&&Array.isArray(io.data)?io.data:[];
+ store.techniques=te.ok&&Array.isArray(te.data)?te.data:[];
+ store.agents=ag.ok&&Array.isArray(ag.data)?ag.data:[];
+ render();
+ const manager=!st.ok?'status unavailable':!st.data.manager_configured?'not configured':ag.ok?'reachable':'unavailable';
+ const indexer=!st.ok?'status unavailable':!st.data.indexer_configured?'not configured':ev.ok?'reachable':'unavailable';
+ setText('dataSource',(manager==='reachable'&&indexer==='reachable')?'LIVE WAZUH TELEMETRY':(indexer==='reachable'?'PARTIAL LIVE DATA':'DATA SOURCE CHECK'));
+ setText('wazuhStatus','Manager API: '+manager+' · Indexer API: '+indexer+(ag.ok?'':' · Agent API: '+ag.error)+(ev.ok?'':' · Events API: '+ev.error));
+ const severityCounts=store.events.reduce((a,x)=>(a[x.severity||'Unknown']=(a[x.severity||'Unknown']||0)+1,a),{});
+ const outcomes=store.events.reduce((a,x)=>(a[x.action||'Unknown']=(a[x.action||'Unknown']||0)+1,a),{});
+ if(window.Chart){
+  const ctx=document.getElementById('severityChart');
+  if(ctx)new Chart(ctx,{type:'bar',data:{labels:Object.keys(severityCounts),datasets:[{label:'Events',data:Object.values(severityCounts),backgroundColor:['#ef7777','#e9b65b','#54c5a1','#7198ff'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#9aabc0'}},y:{beginAtZero:true,ticks:{precision:0,color:'#9aabc0'},grid:{color:'#253244'}}}}});
+  const out=document.getElementById('outcomeChart');if(out)new Chart(out,{type:'doughnut',data:{labels:Object.keys(outcomes),datasets:[{data:Object.values(outcomes),backgroundColor:['#52c6a0','#ef7777','#e9b65b','#7198ff'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
+ }
+}
+init().catch(e=>setText('wazuhStatus','Dashboard error: '+e.message));
 </script>
 </body></html>
