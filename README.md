@@ -15,7 +15,7 @@ A Flask-based security operations dashboard combining threat-indicator triage, M
 - SOC overview with event volume, severity, failed authentication, and blocked-activity metrics.
 - Live Wazuh agent inventory from the Wazuh Manager API.
 - Live security findings from the Wazuh Indexer API using the Wazuh 5 Common Schema.
-- IOC inventory and an illustrative MITRE ATT&CK technique reference.
+- Searchable IOC, event, and endpoint inventories with click-through analyst investigation panels.\n- Exact-match IOC-to-event correlation with explicit live-versus-synthetic source provenance.\n- An illustrative MITRE ATT&CK technique reference with investigation context.
 - Separate Admin and read-only Analyst dashboard roles.
 - CSRF-protected sign-in/sign-out, secure sessions, rate limiting, and security headers.
 - Bounded read-only Indexer queries; no browser-supplied arbitrary query language.
@@ -108,7 +108,7 @@ The Render service cannot reach a VirtualBox guest's `127.0.0.1`; the tunnel mus
 | `GET /api/events` | Wazuh findings or synthetic demo events |
 | `GET /api/agents` | Wazuh agent inventory |
 | `GET /api/indicators` | Synthetic IOC reference records |
-| `GET /api/techniques` | Illustrative ATT&CK references |
+| `GET /api/techniques` | Illustrative ATT&CK references |\n| `GET /api/correlation` | Exact-match IOC correlation against the available event source, with provenance |
 | `GET /api/wazuh/status` | Reports whether each connector is configured |
 | `GET /api/wazuh/connection` | Admin-only live connectivity check |
 
@@ -124,7 +124,7 @@ GitHub Actions runs the test suite on repository changes.
 
 ## Data provenance and limitations
 
-- The bundled IOC records and fallback events are synthetic examples, not live threat intelligence.
+- The bundled IOC records are synthetic reference examples, not live threat intelligence. IOC correlation is exact substring matching against event fields, not reputation enrichment or proof of compromise.\n- Correlation reports whether its event source is the live Wazuh Indexer or the synthetic demo fallback. A missing match does not prove an indicator is benign.
 - The ATT&CK panel is an illustrative subset, not a complete ATT&CK knowledge base.
 - Live endpoint and finding data are only available when both Wazuh services are securely reachable and valid read-only credentials are configured.
 - Render free services may sleep when idle. The local VirtualBox Wazuh VM must be running for live telemetry.

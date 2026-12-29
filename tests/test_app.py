@@ -91,6 +91,41 @@ class DashboardSecurityTests(unittest.TestCase):
     def test_agents_endpoint_is_safe_in_synthetic_public_demo_mode(self):
         self.assertEqual(self.client.get("/api/agents").status_code, 200)
 
+    def test_events_include_explicit_synthetic_provenance(self):
+        response = self.client.get("/api/events")
+        self.assertEqual(response.status_code, 200)
+        rows = response.get_json()
+        self.assertTrue(rows)
+        self.assertTrue(all(row["data_source"] == "synthetic_demo" and row["is_live"] is False for row in rows))
+
+    def test_ioc_correlation_reports_source_and_matches(self):
+        with patch.object(dashboard, "live_events", return_value=[
+            {"source_ip": "198.51.100.24", "event_type": "Connection observed", "details": "Lab event"}
+        ]):
+            response = self.client.get("/api/correlation")
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["source"], "wazuh_indexer")
+        self.assertEqual(payload["match_count"], 1)
+        self.assertEqual(payload["matches"][0]["indicator"], "198.51.100.24")
+
+    def test_ioc_correlation_labels_demo_fallback(self):
+        response = self.client.get("/api/correlation")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["source"], "synthetic_demo")
+        self.assertEqual(response.get_json()["indicator_source"], "synthetic_reference")
+
+    def test_overview_survives_manager_failure_and_reports_partial_sources(self):
+        with patch.object(dashboard, "live_events", return_value=[
+            {"event_type": "Authentication failure", "action": "Denied", "severity": "High"}
+        ]), patch.object(dashboard, "live_agents", side_effect=dashboard.WazuhConnectionError("unavailable")):
+            response = self.client.get("/api/overview")
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["data_sources"]["events"], "wazuh_indexer")
+        self.assertEqual(payload["data_sources"]["agents"], "unavailable")
+        self.assertEqual(payload["event_count"], 1)
+
     def test_health_endpoint_discloses_only_status(self):
         response = self.client.get("/api/health")
         self.assertEqual(response.status_code, 200)
