@@ -1,8 +1,11 @@
 """Read-only Wazuh 5.x clients for manager inventory and indexed alerts."""
+import logging
 import os
 from urllib.parse import urlsplit
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 
 class WazuhConfigurationError(RuntimeError):
@@ -80,6 +83,8 @@ class WazuhManagerClient:
                 if not self.token or self.token.startswith("{"):
                     raise WazuhConnectionError("Wazuh API returned an invalid authentication response.")
             except requests.RequestException as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                logger.warning("Wazuh Manager authentication failed: exception=%s http_status=%s", type(exc).__name__, status)
                 raise WazuhConnectionError("Unable to authenticate with Wazuh Manager API.") from exc
         headers = dict(self.headers)
         headers["Authorization"] = "Bearer " + self.token
@@ -93,6 +98,8 @@ class WazuhManagerClient:
             response.raise_for_status()
             return response.json()
         except requests.RequestException as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            logger.warning("Wazuh Manager API request failed: path=%s exception=%s http_status=%s", path.split("?", 1)[0], type(exc).__name__, status)
             raise WazuhConnectionError("Wazuh Manager API request failed.") from exc
         except ValueError as exc:
             raise WazuhConnectionError("Wazuh Manager API returned invalid JSON.") from exc
