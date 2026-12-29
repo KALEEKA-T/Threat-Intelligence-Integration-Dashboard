@@ -50,24 +50,24 @@ Configure both Cloudflare Access service-token variables together or leave both 
 
 ### Single-endpoint tunnel option for a VirtualBox lab
 
-This repository includes \`deploy/Caddyfile\` for a local reverse proxy. It exposes only two path-routed services and requires a separate shared header secret, so the Wazuh Manager API's own Basic authentication can continue to work.
+This repository includes `deploy/Caddyfile` for a local reverse proxy. It exposes only two path-routed services and requires a separate shared header secret, so the Wazuh Manager API's own Basic authentication can continue to work.
 
-1. Install Caddy in the Ubuntu VM and copy \`deploy/Caddyfile\` to a location on that VM.
-2. Generate a long random value for \`WAZUH_TUNNEL_TOKEN\`. Keep it private; use the same value in the Caddy process and Render environment.
+1. Install Caddy in the Ubuntu VM and copy `deploy/Caddyfile` to a location on that VM.
+2. Generate a long random value for `WAZUH_TUNNEL_TOKEN`. Keep it private; use the same value in the Caddy process and Render environment.
 3. In the Ubuntu VM SSH terminal, start Caddy with that variable exported:
-   \`\`\`bash
+   ```bash
    export WAZUH_TUNNEL_TOKEN='your-long-random-value'
    caddy run --config /path/to/Caddyfile
-   \`\`\`
-4. Add a VirtualBox NAT port-forwarding rule: host address \`127.0.0.1\`, host port \`8080\`, guest port \`8080\`.
-5. In Windows PowerShell, run \`ngrok http 127.0.0.1:8080\`. Keep this terminal open while the dashboard needs live telemetry.
+   ```
+4. Add a VirtualBox NAT port-forwarding rule: host address `127.0.0.1`, host port `8080`, guest port `8080`.
+5. In Windows PowerShell, run `ngrok http 127.0.0.1:8080`. Keep this terminal open while the dashboard needs live telemetry.
 6. Copy the HTTPS forwarding hostname shown by ngrok. In Render, set:
-   - \`WAZUH_API_URL=https://<ngrok-hostname>/manager\`
-   - \`WAZUH_INDEXER_URL=https://<ngrok-hostname>/indexer\`
-   - \`WAZUH_TUNNEL_TOKEN\` to the same private value used by Caddy.
-7. Configure the dedicated read-only Wazuh Manager API and Indexer credentials below. Never use the Wazuh dashboard \`admin\` account or the Indexer superuser.
+   - `WAZUH_API_URL=https://<ngrok-hostname>/manager`
+   - `WAZUH_INDEXER_URL=https://<ngrok-hostname>/indexer`
+   - `WAZUH_TUNNEL_TOKEN` to the same private value used by Caddy.
+7. Configure the dedicated read-only Wazuh Manager API and Indexer credentials below. Never use the Wazuh dashboard `admin` account or the Indexer superuser.
 
-The tunnel exposes only the proxy's port 8080. The proxy checks \`X-Wazuh-Tunnel-Token\` before forwarding requests, and the application still authenticates independently to each Wazuh service. The Wazuh service ports 55000 and 9200 remain local to the VM. Caddy's \`tls_insecure_skip_verify\` is used only on the loopback origin connections to the VM's self-signed Wazuh certificates; the Render-to-ngrok HTTPS connection remains certificate-verified.
+The tunnel exposes only the proxy's port 8080. The proxy checks `X-Wazuh-Tunnel-Token` before forwarding requests, and the application still authenticates independently to each Wazuh service. The Wazuh service ports 55000 and 9200 remain local to the VM. Caddy's `tls_insecure_skip_verify` is used only on the loopback origin connections to the VM's self-signed Wazuh certificates; the Render-to-ngrok HTTPS connection remains certificate-verified.
 
 ### Network security requirements
 
