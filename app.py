@@ -38,7 +38,7 @@ limiter = Limiter(
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
 )
 
-PUBLIC_DEMO_PATHS = {"/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques", "/api/agents", "/api/wazuh/status"}
+PUBLIC_DEMO_PATHS = {"/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques", "/api/agents", "/api/wazuh/status", "/api/correlation"}
 
 def auth_accounts():
     """Return configured role accounts; legacy DASHBOARD_* variables remain the admin account."""
