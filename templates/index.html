@@ -26,7 +26,7 @@
       <div class="section-head"><div><h2>Overview</h2><p>Consolidated view of threat indicators and security telemetry</p></div><span class="updated" id="dataSource">CHECKING DATA SOURCE</span></div>
       <div class="metrics">
         <article class="metric"><div class="metric-top">THREAT INDICATORS <span>◎</span></div><strong id="iocCount">—</strong><small>Tracked IOCs</small></article>
-        <article class="metric"><div class="metric-top">SECURITY EVENTS <span>⌁</span></div><strong id="eventCount">—</strong><small>Indexed demo events</small></article>
+        <article class="metric"><div class="metric-top">SECURITY EVENTS <span>⌁</span></div><strong id="eventCount">—</strong><small id="eventSourceLabel">Checking event source…</small></article>
         <article class="metric"><div class="metric-top">FAILED LOGINS <span>⚑</span></div><strong id="failedCount">—</strong><small>Authentication failures</small></article>
         <article class="metric"><div class="metric-top">BLOCKED EVENTS <span>⛨</span></div><strong id="blockedCount">—</strong><small>Denied connections / actions</small></article>
         <article class="metric"><div class="metric-top">ENROLLED AGENTS <span>♙</span></div><strong id="agentCount">—</strong><small>Registered endpoints</small></article>
@@ -95,6 +95,8 @@ function render(){
  setText('agentCount',store.agents.length);setText('activeAgentCount',store.agents.filter(x=>String(x.status).toLowerCase()==='active').length);
  setText('iocTag',store.iocs.length+' INDICATORS');
  setText('eventTag',store.events.length+' EVENTS');
+ const liveEvents=store.events.length>0&&store.events.every(x=>x.data_source==='wazuh_indexer'&&x.is_live===true);
+ setText('eventSourceLabel',liveEvents?'Live Wazuh Indexer events':(store.events.length?'Synthetic demo events':'No event records returned'));
  setRows('eventRows',store.events.length?store.events.map((x,n)=>'<tr class="clickable-row" data-investigate="1" data-kind="events" data-index="'+n+'"><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+pill(x.severity)+'</td></tr>').join(''):'<tr><td colspan="6">No events returned by the configured source.</td></tr>');
  setRows('agentRows',store.agents.length?store.agents.map((x,n)=>'<tr class="clickable-row" data-investigate="1" data-kind="agents" data-index="'+n+'"><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc(x.os?.name||'—')+'</td><td>'+esc(x.version)+'</td><td>'+pill(x.status)+'</td><td>'+esc(x.lastKeepAlive)+'</td></tr>').join(''):'<tr><td colspan="7">No live Wazuh agents returned. Check Manager API connectivity.</td></tr>');
  setRows('iocRows',store.iocs.length?store.iocs.map((x,n)=>'<tr class="clickable-row" data-investigate="1" data-kind="iocs" data-index="'+n+'"><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+pill(x.severity)+'</td></tr>').join(''):'<tr><td colspan="5">No indicators available.</td></tr>');
