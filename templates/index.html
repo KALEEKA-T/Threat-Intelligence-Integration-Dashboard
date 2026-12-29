@@ -48,27 +48,52 @@
 <script>
 const csrfToken = {{ csrf_token()|tojson }};
 const esc = v => String(v ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
-const get = async u => { const r=await fetch(u); if(!r.ok) throw new Error('Request failed: '+r.status); return r.json(); };
+const get = async u => { const r=await fetch(u,{credentials:'same-origin',cache:'no-store'}); let data; try{data=await r.json()}catch{data={}} if(!r.ok) throw new Error(data.error || ('HTTP '+r.status)); return data; };
+const settled = async u => { try{return {ok:true,data:await get(u)}}catch(e){return {ok:false,error:e.message}} };
 function severity(s){const v=esc(s);return '<span class="pill '+v.toLowerCase()+'">'+v+'</span>'}
+function setText(id,value){const el=document.getElementById(id);if(el)el.textContent=value}
+function setRows(id,html){const el=document.getElementById(id);if(el)el.innerHTML=html}
 async function init(){
-  const [o,e,i,t,a,w]=await Promise.all([get('/api/overview'),get('/api/events'),get('/api/indicators'),get('/api/techniques'),get('/api/agents'),get('/api/wazuh/status')]);
-  document.getElementById('iocCount').textContent=o.indicator_count;
-  document.getElementById('eventCount').textContent=o.event_count;
-  document.getElementById('failedCount').textContent=o.failed_logins;
-  document.getElementById('blockedCount').textContent=o.blocked_events;
-  document.getElementById('agentCount').textContent=o.agent_count ?? a.length;
-  document.getElementById('activeAgentCount').textContent=o.active_agents ?? a.filter(x=>x.status==='active').length;
-  document.getElementById('dataSource').textContent=o.data_source==='wazuh_live'?'LIVE WAZUH TELEMETRY':'SYNTHETIC DEMO DATA';
-  document.getElementById('wazuhStatus').textContent='Manager API: '+(w.manager_configured?'configured':'not configured')+' · Indexer API: '+(w.indexer_configured?'configured':'not configured');
-  document.getElementById('eventTag').textContent=e.length+' EVENTS';
-  document.getElementById('eventRows').innerHTML=e.map(x=>'<tr><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
-  document.getElementById('agentRows').innerHTML=a.length?a.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc((x.os||{}).name||'—')+'</td><td>'+esc(x.version||'—')+'</td><td>'+severity(x.status)+'</td><td>'+esc(x.lastKeepAlive||'—')+'</td></tr>').join(''):'<tr><td colspan="7">No live agent data configured.</td></tr>';
-  document.getElementById('iocRows').innerHTML=i.map(x=>'<tr><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+severity(x.severity)+'</td></tr>').join('');
-  document.getElementById('techRows').innerHTML=t.map(x=>'<article class="tech"><b>'+esc(x.id)+'</b><h4>'+esc(x.name)+'</h4><small>'+esc(x.tactic)+'</small><p>'+esc(x.description)+'</p></article>').join('');
-  new Chart(document.getElementById('severityChart'),{type:'bar',data:{labels:Object.keys(o.severity_counts),datasets:[{label:'Events',data:Object.values(o.severity_counts),backgroundColor:['#f16c6c','#e9b65b','#54c5a1'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#253244'}}}}});
-  const counts=e.reduce((a,x)=>(a[x.action]=(a[x.action]||0)+1,a),{});
-  new Chart(document.getElementById('outcomeChart'),{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#52c6a0','#ef7777'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
+  const [overviewResult,eventsResult,indicatorsResult,techniquesResult,agentsResult,statusResult]=await Promise.all([
+    settled('/api/overview'),settled('/api/events'),settled('/api/indicators'),
+    settled('/api/techniques'),settled('/api/agents'),settled('/api/wazuh/status')
+  ]);
+  const o=overviewResult.ok?overviewResult.data:{};
+  const e=eventsResult.ok?eventsResult.data:[];
+  const i=indicatorsResult.ok?indicatorsResult.data:[];
+  const t=techniquesResult.ok?techniquesResult.data:[];
+  const a=agentsResult.ok?agentsResult.data:[];
+  const w=statusResult.ok?statusResult.data:{};
+  const failed=e.filter(x=>String(x.event_type||'').toLowerCase().includes('failed')||String(x.event_type||'').toLowerCase().includes('authentication')).length;
+  const blocked=e.filter(x=>['denied','blocked'].includes(String(x.action||'').toLowerCase())).length;
+  setText('iocCount',overviewResult.ok?o.indicator_count:i.length);
+  setText('eventCount',eventsResult.ok?e.length:'—');
+  setText('failedCount',eventsResult.ok?(overviewResult.ok?o.failed_logins:failed):'—');
+  setText('blockedCount',eventsResult.ok?(overviewResult.ok?o.blocked_events:blocked):'—');
+  setText('agentCount',agentsResult.ok?(overviewResult.ok?(o.agent_count??a.length):a.length):'—');
+  setText('activeAgentCount',agentsResult.ok?(overviewResult.ok?(o.active_agents??a.filter(x=>x.status==='active').length):a.filter(x=>x.status==='active').length):'—');
+  const live=(w.manager_configured||w.indexer_configured);
+  setText('dataSource',live?'LIVE WAZUH TELEMETRY':'SYNTHETIC DEMO DATA');
+  const managerState=!w.manager_configured?'not configured':(agentsResult.ok?'reachable':'unavailable');
+  const indexerState=!w.indexer_configured?'not configured':(eventsResult.ok?'reachable':'unavailable');
+  const errors=[overviewResult,eventsResult,agentsResult,indicatorsResult,techniquesResult].filter(x=>!x.ok).map(x=>x.error);
+  setText('wazuhStatus','Manager API: '+managerState+' · Indexer API: '+indexerState+(errors.length?' · Data errors: '+[...new Set(errors)].join('; '):''));
+  setText('eventTag',eventsResult.ok?e.length+' EVENTS':'EVENT SOURCE UNAVAILABLE');
+  setRows('eventRows',eventsResult.ok?e.map(x=>'<tr><td>'+esc(x.timestamp)+'</td><td class="mono">'+esc(x.source_ip)+'</td><td>'+esc(x.event_type)+'</td><td>'+esc(x.user)+'</td><td>'+esc(x.action)+'</td><td>'+severity(x.severity)+'</td></tr>').join(''):'<tr><td colspan="6">Unable to load Wazuh events: '+esc(eventsResult.error)+'</td></tr>');
+  setRows('agentRows',agentsResult.ok?(a.length?a.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc((x.os||{}).name||'—')+'</td><td>'+esc(x.version||'—')+'</td><td>'+severity(x.status)+'</td><td>'+esc(x.lastKeepAlive||'—')+'</td></tr>').join(''):'<tr><td colspan="7">No registered Wazuh agents returned.</td></tr>'):'<tr><td colspan="7">Unable to load Wazuh agents: '+esc(agentsResult.error)+'</td></tr>');
+  setRows('iocRows',indicatorsResult.ok?i.map(x=>'<tr><td class="mono">'+esc(x.indicator)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.confidence)+'</td><td>'+severity(x.severity)+'</td></tr>').join(''):'<tr><td colspan="5">Unable to load IOC inventory: '+esc(indicatorsResult.error)+'</td></tr>');
+  setRows('techRows',techniquesResult.ok?t.map(x=>'<article class="tech"><b>'+esc(x.id)+'</b><h4>'+esc(x.name)+'</h4><small>'+esc(x.tactic)+'</small><p>'+esc(x.description)+'</p></article>').join(''):'<p>Unable to load ATT&CK techniques: '+esc(techniquesResult.error)+'</p>');
+  const severityCounts=overviewResult.ok?o.severity_counts:e.reduce((acc,x)=>(acc[x.severity||'Unknown']=(acc[x.severity||'Unknown']||0)+1,acc),{});
+  const severityCanvas=document.getElementById('severityChart');
+  if(severityCanvas && Object.keys(severityCounts||{}).length && window.Chart){
+    new Chart(severityCanvas,{type:'bar',data:{labels:Object.keys(severityCounts),datasets:[{label:'Events',data:Object.values(severityCounts),backgroundColor:['#f16c6c','#e9b65b','#54c5a1'],borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#253244'}}}}});
+  }
+  const outcomeCanvas=document.getElementById('outcomeChart');
+  const counts=e.reduce((acc,x)=>(acc[x.action||'Unknown']=(acc[x.action||'Unknown']||0)+1,acc),{});
+  if(outcomeCanvas && Object.keys(counts).length && window.Chart){
+    new Chart(outcomeCanvas,{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#52c6a0','#ef7777'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
+  }
 }
-init().catch(err=>console.error(err));
+init().catch(err=>{setText('wazuhStatus','Dashboard rendering error: '+err.message);console.error('Dashboard initialization failed',err);});
 </script>
 </body></html>
