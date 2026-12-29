@@ -156,23 +156,42 @@ def live_agents():
     return WazuhManagerClient().get_agents()
 
 def overview():
-    events = live_events()
-    agents = live_agents()
-    if events is None:
-        result = demo_overview()
-        result["agent_count"] = len(agents or [])
-        result["active_agents"] = sum(1 for agent in (agents or []) if agent.get("status") == "active")
-        return result
+    """Build a partial-success overview; one unavailable connector must not hide the other."""
+    events = None
+    agents = None
+    manager_error = None
+    indexer_error = None
+    try:
+        events = live_events()
+    except (WazuhConfigurationError, WazuhConnectionError) as exc:
+        indexer_error = str(exc)
+        app.logger.warning("Overview Indexer source unavailable: %s", type(exc).__name__)
+    try:
+        agents = live_agents()
+    except (WazuhConfigurationError, WazuhConnectionError) as exc:
+        manager_error = str(exc)
+        app.logger.warning("Overview Manager source unavailable: %s", type(exc).__name__)
+
+    demo_events = load_jsonl("security_events.jsonl") if events is None else []
+    effective_events = events if events is not None else demo_events
+    indicators = load_jsonl("threat_intel.jsonl")
+    techniques = load_jsonl("attack_techniques.jsonl")
     return {
-        "indicator_count": len(load_jsonl("threat_intel.jsonl")),
-        "event_count": len(events),
-        "technique_count": len(load_jsonl("attack_techniques.jsonl")),
-        "failed_logins": sum(1 for e in events if "failed" in e.get("event_type", "").lower() or "authentication" in e.get("event_type", "").lower()),
-        "blocked_events": sum(1 for e in events if e.get("action", "").lower() in ("denied", "blocked")),
-        "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in events)),
+        "indicator_count": len(indicators),
+        "event_count": len(effective_events),
+        "technique_count": len(techniques),
+        "failed_logins": sum(1 for e in effective_events if "failed" in e.get("event_type", "").lower() or "authentication" in e.get("event_type", "").lower()),
+        "blocked_events": sum(1 for e in effective_events if e.get("action", "").lower() in ("denied", "blocked")),
+        "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in effective_events)),
         "agent_count": len(agents or []),
         "active_agents": sum(1 for agent in (agents or []) if agent.get("status") == "active"),
-        "data_source": "wazuh_live",
+        "data_sources": {
+            "events": "wazuh_indexer" if events is not None else "synthetic_demo",
+            "agents": "wazuh_manager" if agents is not None else ("unavailable" if manager_error else "not_configured"),
+            "indicators": "synthetic_reference",
+            "techniques": "bundled_reference",
+        },
+        "source_errors": {"manager": manager_error, "indexer": indexer_error},
     }
 
 @app.route("/login", methods=["GET", "POST"])
@@ -225,7 +244,9 @@ def api_overview():
 def api_events():
     try:
         events = live_events()
-        return jsonify(events if events is not None else load_jsonl("security_events.jsonl"))
+        if events is not None:
+            return jsonify([{**event, "data_source": "wazuh_indexer", "is_live": True} for event in events])
+        return jsonify([{**event, "data_source": "synthetic_demo", "is_live": False} for event in load_jsonl("security_events.jsonl")])
     except (WazuhConfigurationError, WazuhConnectionError):
         return jsonify({"error": "Wazuh alert service is unavailable."}), 502
 
@@ -234,18 +255,78 @@ def api_events():
 def api_agents():
     try:
         agents = live_agents()
-        return jsonify(agents if agents is not None else [])
+        if agents is None:
+            return jsonify([])
+        return jsonify([{**agent, "data_source": "wazuh_manager", "is_live": True} for agent in agents])
     except (WazuhConfigurationError, WazuhConnectionError):
         return jsonify({"error": "Wazuh manager API is unavailable."}), 502
 
 @app.get("/api/wazuh/status")
 @require_auth
 def wazuh_status():
+    manager_configured = WazuhManagerClient.is_configured()
+    indexer_configured = WazuhIndexerClient.is_configured()
+    manager_reachable = False
+    indexer_reachable = False
+    if manager_configured:
+        try:
+            WazuhManagerClient().get_agents()
+            manager_reachable = True
+        except (WazuhConfigurationError, WazuhConnectionError):
+            pass
+    if indexer_configured:
+        try:
+            WazuhIndexerClient().get_alerts(limit=1)
+            indexer_reachable = True
+        except (WazuhConfigurationError, WazuhConnectionError):
+            pass
     return jsonify({
-        "manager_configured": WazuhManagerClient.is_configured(),
-        "indexer_configured": WazuhIndexerClient.is_configured(),
-        "live_alerts_enabled": WazuhIndexerClient.is_configured(),
-        "live_agents_enabled": WazuhManagerClient.is_configured(),
+        "manager_configured": manager_configured,
+        "indexer_configured": indexer_configured,
+        "manager_reachable": manager_reachable,
+        "indexer_reachable": indexer_reachable,
+        "live_alerts_enabled": indexer_reachable,
+        "live_agents_enabled": manager_reachable,
+    })
+
+@app.get("/api/correlation")
+@require_auth
+def api_ioc_correlation():
+    """Exact-match IOC correlation against available events; provenance is explicit."""
+    try:
+        events = live_events()
+        event_source = "wazuh_indexer" if events is not None else "synthetic_demo"
+        if events is None:
+            events = load_jsonl("security_events.jsonl")
+    except (WazuhConfigurationError, WazuhConnectionError):
+        return jsonify({"error": "Event source unavailable; correlation was not performed."}), 502
+
+    indicators = load_jsonl("threat_intel.jsonl")
+    matches = []
+    for indicator in indicators:
+        value = str(indicator.get("indicator", "")).strip().lower()
+        if not value:
+            continue
+        for event in events:
+            searchable = " ".join(str(event.get(key, "")) for key in (
+                "source_ip", "destination_ip", "event_type", "details", "user", "agent_name", "location"
+            )).lower()
+            if value in searchable:
+                matches.append({
+                    "indicator": indicator.get("indicator"),
+                    "indicator_type": indicator.get("type"),
+                    "confidence": indicator.get("confidence"),
+                    "severity": indicator.get("severity"),
+                    "event": event,
+                    "event_source": event_source,
+                    "match_type": "exact_substring",
+                })
+    return jsonify({
+        "source": event_source,
+        "indicator_source": "synthetic_reference",
+        "match_count": len(matches),
+        "matches": matches,
+        "note": "Exact string matches only. No match does not prove an indicator is benign; bundled indicators are synthetic examples.",
     })
 
 @app.get("/api/indicators")
