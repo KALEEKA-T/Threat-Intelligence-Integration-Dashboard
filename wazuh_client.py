@@ -38,6 +38,9 @@ def _access_headers():
     if client_id:
         headers["CF-Access-Client-Id"] = client_id
         headers["CF-Access-Client-Secret"] = client_secret
+    tunnel_token = os.getenv("WAZUH_TUNNEL_TOKEN", "").strip()
+    if tunnel_token:
+        headers["X-Wazuh-Tunnel-Token"] = tunnel_token
     return headers
 
 
