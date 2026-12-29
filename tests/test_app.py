@@ -73,9 +73,9 @@ class DashboardSecurityTests(unittest.TestCase):
         with self.client.session_transaction() as sess:
             self.assertEqual(sess.get("role"), "analyst")
             csrf = sess.get("csrf_token")
-        self.assertEqual(self.client.get("/api/splunk/status").status_code, 403)
+        self.assertEqual(self.client.get("/api/wazuh/connection").status_code, 403)
         search_response = self.client.post(
-            "/api/splunk/search",
+            "/api/agents",
             json={"search_id": "failed_logins"},
             headers={"X-CSRF-Token": csrf},
         )
@@ -83,19 +83,19 @@ class DashboardSecurityTests(unittest.TestCase):
         os.environ.pop("DASHBOARD_ANALYST_USERNAME", None)
         os.environ.pop("DASHBOARD_ANALYST_PASSWORD", None)
 
-    def test_admin_can_access_splunk_status_endpoint(self):
+    def test_admin_can_access_wazuh_connection_endpoint(self):
         dashboard.PUBLIC_DEMO_MODE = False
         page = self.client.get("/login")
         token = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)).group(1)
         self.client.post("/login", data={"username": "operator-test", "password": "a-test-password-that-is-long", "csrf_token": token})
-        self.assertEqual(self.client.get("/api/splunk/status").status_code, 200)
+        self.assertEqual(self.client.get("/api/wazuh/connection").status_code, 200)
 
-    def test_splunk_status_requires_authentication(self):
-        response = self.client.get("/api/splunk/status")
+    def test_wazuh_connection_requires_authentication(self):
+        response = self.client.get("/api/wazuh/connection")
         self.assertEqual(response.status_code, 401)
 
-    def test_splunk_search_requires_authentication(self):
-        response = self.client.post("/api/splunk/search", json={"search_id": "failed_logins"})
+    def test_agents_endpoint_requires_authentication(self):
+        response = self.client.post("/api/agents", json={"search_id": "failed_logins"})
         self.assertEqual(response.status_code, 401)
 
     def test_arbitrary_spl_is_rejected_after_authentication(self):
@@ -104,7 +104,7 @@ class DashboardSecurityTests(unittest.TestCase):
             sess["role"] = "admin"
             sess["csrf_token"] = "test-csrf"
         response = self.client.post(
-            "/api/splunk/search",
+            "/api/agents",
             json={"query": "search index=* | delete"},
             headers={"X-CSRF-Token": "test-csrf"},
         )
@@ -114,7 +114,7 @@ class DashboardSecurityTests(unittest.TestCase):
     def test_post_without_csrf_is_rejected(self):
         with self.client.session_transaction() as sess:
             sess["authenticated"] = True
-        response = self.client.post("/api/splunk/search", json={"search_id": "failed_logins"})
+        response = self.client.post("/api/agents", json={"search_id": "failed_logins"})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.get_json()["error"], "Invalid CSRF token")
 
