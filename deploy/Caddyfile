@@ -1,0 +1,22 @@
+:8080 {
+    @unauthorized not header X-Wazuh-Tunnel-Token {$WAZUH_TUNNEL_TOKEN}
+    respond @unauthorized 403
+
+    handle_path /manager/* {
+        reverse_proxy https://127.0.0.1:55000 {
+            transport http {
+                tls_insecure_skip_verify
+            }
+        }
+    }
+
+    handle_path /indexer/* {
+        reverse_proxy https://127.0.0.1:9200 {
+            transport http {
+                tls_insecure_skip_verify
+            }
+        }
+    }
+
+    respond 404
+}
