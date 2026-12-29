@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 import hmac, json, os, secrets, time, logging
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from splunk_client import SplunkClient
+from wazuh_client import WazuhManagerClient, WazuhIndexerClient, WazuhConfigurationError, WazuhConnectionError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 BASE = Path(__file__).resolve().parent
@@ -38,10 +38,6 @@ limiter = Limiter(
     storage_uri=os.getenv("RATELIMIT_STORAGE_URI", "memory://"),
 )
 
-SAVED_SEARCHES = {
-    "failed_logins": 'search index=* (sourcetype=linux_secure OR sourcetype=auth) ("Failed password" OR "authentication failure") earliest=-24h latest=now | stats count as failures by src | where failures >= 5 | sort - failures',
-    "top_sources": 'search index=* earliest=-24h latest=now | stats count as events by src | sort - events | head 20',
-}
 PUBLIC_DEMO_PATHS = {"/", "/api/overview", "/api/events", "/api/indicators", "/api/techniques"}
 
 def auth_accounts():
@@ -135,7 +131,7 @@ def load_jsonl(name):
     with path.open(encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
 
-def overview():
+def demo_overview():
     indicators = load_jsonl("threat_intel.jsonl")
     events = load_jsonl("security_events.jsonl")
     techniques = load_jsonl("attack_techniques.jsonl")
@@ -146,6 +142,37 @@ def overview():
         "failed_logins": sum(1 for e in events if "failed" in e.get("event_type", "").lower()),
         "blocked_events": sum(1 for e in events if e.get("action", "").lower() in ("denied", "blocked")),
         "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in events)),
+        "data_source": "synthetic_demo",
+    }
+
+def live_events():
+    if not WazuhIndexerClient.is_configured():
+        return None
+    return WazuhIndexerClient().get_alerts()
+
+def live_agents():
+    if not WazuhManagerClient.is_configured():
+        return None
+    return WazuhManagerClient().get_agents()
+
+def overview():
+    events = live_events()
+    agents = live_agents()
+    if events is None:
+        result = demo_overview()
+        result["agent_count"] = len(agents or [])
+        result["active_agents"] = sum(1 for agent in (agents or []) if agent.get("status") == "active")
+        return result
+    return {
+        "indicator_count": len(load_jsonl("threat_intel.jsonl")),
+        "event_count": len(events),
+        "technique_count": len(load_jsonl("attack_techniques.jsonl")),
+        "failed_logins": sum(1 for e in events if "failed" in e.get("event_type", "").lower() or "authentication" in e.get("event_type", "").lower()),
+        "blocked_events": sum(1 for e in events if e.get("action", "").lower() in ("denied", "blocked")),
+        "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in events)),
+        "agent_count": len(agents or []),
+        "active_agents": sum(1 for agent in (agents or []) if agent.get("status") == "active"),
+        "data_source": "wazuh_live",
     }
 
 @app.route("/login", methods=["GET", "POST"])
@@ -188,12 +215,38 @@ def index():
 @app.get("/api/overview")
 @require_auth
 def api_overview():
-    return jsonify(overview())
+    try:
+        return jsonify(overview())
+    except (WazuhConfigurationError, WazuhConnectionError):
+        return jsonify({"error": "Wazuh is configured but unavailable. Check the integration connection."}), 502
 
 @app.get("/api/events")
 @require_auth
 def api_events():
-    return jsonify(load_jsonl("security_events.jsonl"))
+    try:
+        events = live_events()
+        return jsonify(events if events is not None else load_jsonl("security_events.jsonl"))
+    except (WazuhConfigurationError, WazuhConnectionError):
+        return jsonify({"error": "Wazuh alert service is unavailable."}), 502
+
+@app.get("/api/agents")
+@require_auth
+def api_agents():
+    try:
+        agents = live_agents()
+        return jsonify(agents if agents is not None else [])
+    except (WazuhConfigurationError, WazuhConnectionError):
+        return jsonify({"error": "Wazuh manager API is unavailable."}), 502
+
+@app.get("/api/wazuh/status")
+@require_auth
+def wazuh_status():
+    return jsonify({
+        "manager_configured": WazuhManagerClient.is_configured(),
+        "indexer_configured": WazuhIndexerClient.is_configured(),
+        "live_alerts_enabled": WazuhIndexerClient.is_configured(),
+        "live_agents_enabled": WazuhManagerClient.is_configured(),
+    })
 
 @app.get("/api/indicators")
 @require_auth
@@ -210,34 +263,16 @@ def health():
     # Deliberately disclose no credential, integration, or deployment configuration.
     return jsonify({"status": "ok"})
 
-@app.get("/api/splunk/status")
+@app.get("/api/wazuh/connection")
 @require_admin
 @require_auth
-def splunk_status():
-    configured = bool(os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN"))
-    return jsonify({
-        "configured": configured,
-        "message": "Splunk connector configured" if configured else "Splunk is not configured; demo data remains active",
-    })
-
-@app.post("/api/splunk/search")
-@require_admin
-@require_auth
-@limiter.limit("10 per minute")
-def splunk_search():
-    body = request.get_json(silent=True) or {}
-    query = SAVED_SEARCHES.get(body.get("search_id"))
-    if query is None:
-        return jsonify({"error": "Unknown saved search. Arbitrary SPL is disabled."}), 400
-    if not (os.getenv("SPLUNK_HOST") and os.getenv("SPLUNK_TOKEN")):
-        return jsonify({"error": "Splunk is not configured."}), 503
+def wazuh_connection():
     try:
-        audit_event("splunk_saved_search", session.get("role", "unknown"))
-        rows = SplunkClient().search(query)
-        return jsonify({"results": rows[:200], "count": min(len(rows), 200)})
-    except Exception:
-        app.logger.exception("Splunk saved search failed")
-        return jsonify({"error": "Splunk request failed. Check server logs."}), 502
+        manager_ok = WazuhManagerClient().check_connection() if WazuhManagerClient.is_configured() else False
+        indexer_ok = WazuhIndexerClient().check_connection() if WazuhIndexerClient.is_configured() else False
+        return jsonify({"manager": manager_ok, "indexer": indexer_ok})
+    except (WazuhConfigurationError, WazuhConnectionError):
+        return jsonify({"error": "Wazuh connection check failed. Check server-side configuration."}), 502
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=False)
