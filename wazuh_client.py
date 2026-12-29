@@ -147,12 +147,11 @@ class WazuhIndexerClient:
             "size": max(1, min(int(limit), 200)),
             "sort": [{"@timestamp": {"order": "desc", "unmapped_type": "date"}}],
             "_source": [
-                "@timestamp", "agent", "rule", "data", "location", "decoder",
-                "full_log", "manager", "previous_output"
+                "@timestamp", "wazuh", "source", "destination", "user", "event", "message", "host", "observer", "process"
             ],
             "query": {"match_all": {}},
         }
-        payload = self._request("/wazuh-alerts-*/_search", query)
+        payload = self._request("/wazuh-findings-v5*/_search", query)
         hits = payload.get("hits", {}).get("hits", [])
         return [self._normalize(hit.get("_source", {})) for hit in hits]
 
@@ -182,5 +181,5 @@ class WazuhIndexerClient:
         }
 
     def check_connection(self):
-        payload = self._request("/wazuh-alerts-*/_search", {"size": 0, "query": {"match_none": {}}})
+        payload = self._request("/wazuh-findings-v5*/_search", {"size": 0, "query": {"match_none": {}}})
         return "hits" in payload
