@@ -23,7 +23,7 @@ A Flask-based security operations dashboard combining threat-indicator triage, M
 
 ## Architecture
 
-\`\`\`mermaid
+```mermaid
 flowchart LR
     A[Operator Browser] -->|HTTPS| B[Render Flask App]
     B --> C[Session Auth / CSRF / RBAC]
@@ -34,9 +34,9 @@ flowchart LR
     F --> H[wazuh-findings-v5*]
     D --> I[Synthetic IOC and ATT&CK Reference Data]
     J[GitHub Actions] -->|Tests| B
-\`\`\`
+```
 
-The Manager API supplies endpoint inventory. The Indexer stores normalized events and detection findings. Wazuh 5.0 uses Wazuh Common Schema data streams; this connector queries \`wazuh-findings-v5*\` and maps fields such as \`wazuh.rule.level\`, \`wazuh.agent.name\`, \`source.ip\`, \`user.name\`, and \`event.outcome\`.
+The Manager API supplies endpoint inventory. The Indexer stores normalized events and detection findings. Wazuh 5.0 uses Wazuh Common Schema data streams; this connector queries `wazuh-findings-v5*` and maps fields such as `wazuh.rule.level`, `wazuh.agent.name`, `source.ip`, `user.name`, and `event.outcome`.
 
 ## Technology
 
@@ -48,7 +48,7 @@ The Manager API supplies endpoint inventory. The Indexer stores normalized event
 
 ## Repository layout
 
-\`\`\`text
+```text
 .
 ├── app.py
 ├── wazuh_client.py
@@ -62,13 +62,13 @@ The Manager API supplies endpoint inventory. The Indexer stores normalized event
 ├── .env.example
 ├── requirements.txt
 └── Procfile
-\`\`\`
+```
 
 ## Run locally
 
 PowerShell:
 
-\`\`\`powershell
+```powershell
 git clone https://github.com/KALEEKA-T/Threat-Intelligence-Integration-Dashboard.git
 cd Threat-Intelligence-Integration-Dashboard
 py -m venv .venv
@@ -80,9 +80,9 @@ $env:PUBLIC_DEMO_MODE = "true"
 $env:COOKIE_SECURE = "false"
 $env:FLASK_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
 python app.py
-\`\`\`
+```
 
-Open http://127.0.0.1:5000. To test authenticated mode, set the dashboard Admin credentials and set \`PUBLIC_DEMO_MODE=false\`.
+Open http://127.0.0.1:5000. To test authenticated mode, set the dashboard Admin credentials and set `PUBLIC_DEMO_MODE=false`.
 
 ## Wazuh configuration
 
@@ -95,28 +95,28 @@ Two secure HTTPS connections are required for full live functionality:
 
 Use dedicated read-only identities and an authenticated private tunnel (for example, Cloudflare Tunnel with Cloudflare Access service authentication). Do not expose ports 55000 or 9200 directly to the public internet. Keep TLS verification enabled and supply a trusted CA bundle when needed. Never commit secrets.
 
-The Render service cannot reach a VirtualBox guest's \`127.0.0.1\`; the tunnel must provide a secure route from Render to the VM. The VM must remain powered on for live data.
+The Render service cannot reach a VirtualBox guest's `127.0.0.1`; the tunnel must provide a secure route from Render to the VM. The VM must remain powered on for live data.
 
 ## API endpoints
 
 | Endpoint | Purpose |
 |---|---|
-| \`GET /api/health\` | Minimal health response |
-| \`GET /api/overview\` | Dashboard summary |
-| \`GET /api/events\` | Wazuh findings or synthetic demo events |
-| \`GET /api/agents\` | Wazuh agent inventory |
-| \`GET /api/indicators\` | Synthetic IOC reference records |
-| \`GET /api/techniques\` | Illustrative ATT&CK references |
-| \`GET /api/wazuh/status\` | Reports whether each connector is configured |
-| \`GET /api/wazuh/connection\` | Admin-only live connectivity check |
+| `GET /api/health` | Minimal health response |
+| `GET /api/overview` | Dashboard summary |
+| `GET /api/events` | Wazuh findings or synthetic demo events |
+| `GET /api/agents` | Wazuh agent inventory |
+| `GET /api/indicators` | Synthetic IOC reference records |
+| `GET /api/techniques` | Illustrative ATT&CK references |
+| `GET /api/wazuh/status` | Reports whether each connector is configured |
+| `GET /api/wazuh/connection` | Admin-only live connectivity check |
 
-All dashboard data routes require authentication except explicitly public demo routes when \`PUBLIC_DEMO_MODE=true\`. Analysts can view telemetry but cannot access Admin-only connection diagnostics.
+All dashboard data routes require authentication except explicitly public demo routes when `PUBLIC_DEMO_MODE=true`. Analysts can view telemetry but cannot access Admin-only connection diagnostics.
 
 ## Tests
 
-\`\`\`powershell
+```powershell
 python -m unittest discover -s tests -v
-\`\`\`
+```
 
 GitHub Actions runs the test suite on repository changes.
 
