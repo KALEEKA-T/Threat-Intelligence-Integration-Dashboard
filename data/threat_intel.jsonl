@@ -3,3 +3,9 @@
 {"indicator":"192.0.2.44","type":"IPv4","source":"Synthetic lab feed","confidence":"High","severity":"High","description":"Reserved documentation address used as a demo IOC"}
 {"indicator":"malware-demo.example","type":"Domain","source":"Synthetic lab feed","confidence":"Medium","severity":"Medium","description":"Reserved example domain used as a demo IOC"}
 {"indicator":"c2-demo.example","type":"Domain","source":"Synthetic lab feed","confidence":"High","severity":"High","description":"Reserved example domain used as a demo IOC"}
+{"indicator":"203.0.113.88","type":"IPv4","source":"Synthetic lab feed","confidence":"Low","severity":"Low","description":"Reserved TEST-NET-3 address used only for safe training and UI validation."}
+{"indicator":"192.0.2.121","type":"IPv4","source":"Synthetic lab feed","confidence":"Medium","severity":"Medium","description":"Reserved TEST-NET-1 address used only for safe training and UI validation."}
+{"indicator":"updates-demo.example","type":"Domain","source":"Synthetic lab feed","confidence":"Low","severity":"Low","description":"Reserved example domain representing a benign-looking update hostname in a training scenario."}
+{"indicator":"payload-lab.example","type":"Domain","source":"Synthetic lab feed","confidence":"High","severity":"High","description":"Reserved example domain used to demonstrate a high-priority IOC triage workflow."}
+{"indicator":"5d41402abc4b2a76b9719d911017c592","type":"MD5","source":"Synthetic lab feed","confidence":"Medium","severity":"Medium","description":"Illustrative placeholder hash for demonstrating file-hash inventory fields; not a reputation verdict."}
+{"indicator":"sha256-demo-training-001","type":"File hash (placeholder)","source":"Synthetic lab feed","confidence":"Low","severity":"Low","description":"Non-hash placeholder string for UI testing of file artifact workflows."}
