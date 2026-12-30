@@ -6,3 +6,6 @@
 @media(max-width:760px){.panel-tools{align-items:stretch;flex-direction:column}.table-search{width:100%}.detail-grid{grid-template-columns:1fr}.investigation-modal{padding:17px}.modal-backdrop{padding:10px}}
 
 .correlation-panel{margin-top:18px;border-color:#35616a;background:#102a34}.correlation-match{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-top:1px solid #31505a;margin-top:9px}.correlation-match b{font-size:11px;color:#e4f2f3}.correlation-match span{font-size:9px;color:#9db5c2}.source-live{color:#63d6a8}.source-demo{color:#e9bd69}
+
+/* Page navigation and overview drill-down affordances */
+[hidden]{display:none!important}.metric.clickable-card{cursor:pointer}.metric.clickable-card:hover,.metric.clickable-card:focus-visible{border-color:var(--cyan);background:#17283a;outline:none;transform:translateY(-2px)}.sidebar .nav[aria-current="page"]{background:#192b3e;color:var(--cyan)}.sidebar .nav:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}

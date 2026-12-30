@@ -12,12 +12,12 @@
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark">◈</span><div><b>THREAT<span>INTEL</span></b><small>SECURITY OPERATIONS</small></div></div>
     <div class="nav-label">WORKSPACE</div>
-    <a class="nav active" href="#overview">▦ <span>Overview</span></a>
-    <a class="nav" href="#events">⌁ <span>Security Events</span></a>
-    <a class="nav" href="#indicators">◎ <span>IOC Inventory</span></a>
-    <a class="nav" href="#attack">⌘ <span>MITRE ATT&CK</span></a>
-    <a class="nav" href="#agents">♙ <span>Wazuh Agents</span></a>
-    <a class="nav" href="#wazuh">⌕ <span>Wazuh Integration</span></a>
+    <a class="nav active" href="#overview" data-page="overview">▦ <span>Overview</span></a>
+    <a class="nav" href="#events" data-page="events">⌁ <span>Security Events</span></a>
+    <a class="nav" href="#indicators" data-page="indicators">◎ <span>IOC Inventory</span></a>
+    <a class="nav" href="#attack" data-page="attack">⌘ <span>MITRE ATT&CK</span></a>
+    <a class="nav" href="#agents" data-page="agents">♙ <span>Wazuh Agents</span></a>
+    <a class="nav" href="#wazuh" data-page="wazuh">⌕ <span>Wazuh Integration</span></a>
     <div class="side-bottom"><span class="status-dot"></span> <span id="environmentLabel">CHECKING DATA SOURCE</span> <small>v1.0.0</small></div>
   </aside>
   <main class="main">
@@ -25,12 +25,12 @@
     <section id="overview">
       <div class="section-head"><div><h2>Overview</h2><p>Consolidated view of threat indicators and security telemetry</p></div><span class="updated" id="dataSource">CHECKING DATA SOURCE</span></div>
       <div class="metrics">
-        <article class="metric"><div class="metric-top">THREAT INDICATORS <span>◎</span></div><strong id="iocCount">—</strong><small>Tracked IOCs</small></article>
-        <article class="metric"><div class="metric-top">SECURITY EVENTS <span>⌁</span></div><strong id="eventCount">—</strong><small id="eventSourceLabel">Checking event source…</small></article>
-        <article class="metric"><div class="metric-top">FAILED LOGINS <span>⚑</span></div><strong id="failedCount">—</strong><small>Authentication failures</small></article>
-        <article class="metric"><div class="metric-top">BLOCKED EVENTS <span>⛨</span></div><strong id="blockedCount">—</strong><small>Denied connections / actions</small></article>
-        <article class="metric"><div class="metric-top">ENROLLED AGENTS <span>♙</span></div><strong id="agentCount">—</strong><small>Registered endpoints</small></article>
-        <article class="metric"><div class="metric-top">ACTIVE AGENTS <span>●</span></div><strong id="activeAgentCount">—</strong><small>Currently connected endpoints</small></article>
+        <article class="metric clickable-card" role="link" tabindex="0" data-go="indicators"><div class="metric-top">THREAT INDICATORS <span>◎</span></div><strong id="iocCount">—</strong><small>Tracked IOCs</small></article>
+        <article class="metric clickable-card" role="link" tabindex="0" data-go="events"><div class="metric-top">SECURITY EVENTS <span>⌁</span></div><strong id="eventCount">—</strong><small id="eventSourceLabel">Checking event source…</small></article>
+        <article class="metric clickable-card" role="link" tabindex="0" data-go="events"><div class="metric-top">FAILED LOGINS <span>⚑</span></div><strong id="failedCount">—</strong><small>Authentication failures</small></article>
+        <article class="metric clickable-card" role="link" tabindex="0" data-go="events"><div class="metric-top">BLOCKED EVENTS <span>⛨</span></div><strong id="blockedCount">—</strong><small>Denied connections / actions</small></article>
+        <article class="metric clickable-card" role="link" tabindex="0" data-go="agents"><div class="metric-top">ENROLLED AGENTS <span>♙</span></div><strong id="agentCount">—</strong><small>Registered endpoints</small></article>
+        <article class="metric clickable-card" role="link" tabindex="0" data-go="agents"><div class="metric-top">ACTIVE AGENTS <span>●</span></div><strong id="activeAgentCount">—</strong><small>Currently connected endpoints</small></article>
       </div>
     </section>
     <section class="chart-grid">
@@ -86,6 +86,21 @@ document.getElementById('investigationModal').addEventListener('click',e=>{if(e.
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeInvestigation()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-investigate]');if(b)openInvestigation(b.dataset.kind,Number(b.dataset.index))});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-investigate][role="button"]')){e.preventDefault();openInvestigation(e.target.dataset.kind,Number(e.target.dataset.index));}});
+function showPage(page){
+ const valid=['overview','events','indicators','attack','agents','wazuh'];
+ if(!valid.includes(page))page='overview';
+ const overview=page==='overview';
+ document.getElementById('overview').hidden=!overview;
+ document.querySelector('.chart-grid').hidden=!overview;
+ ['events','indicators','attack','agents','wazuh'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=!overview&&id!==page;});
+ document.querySelectorAll('.sidebar .nav[data-page]').forEach(a=>{const active=a.dataset.page===page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ document.title=(page==='overview'?'Overview':({events:'Security Events',indicators:'IOC Inventory',attack:'MITRE ATT&CK',agents:'Wazuh Agents',wazuh:'Wazuh Integration'}[page]))+' | ThreatIntel';
+ window.history.replaceState(null,'','#'+page);
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('.sidebar .nav[data-page]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showPage(a.dataset.page)}));
+document.addEventListener('click',e=>{const card=e.target.closest('[data-go]');if(card)showPage(card.dataset.go)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-go]')){e.preventDefault();showPage(e.target.dataset.go)}});
 function filterTable(inputId,bodyId){const input=document.getElementById(inputId);if(!input)return;input.addEventListener('input',()=>{const q=input.value.toLowerCase();document.querySelectorAll('#'+bodyId+' tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))})}
 function render(){
  setText('iocCount',store.iocs.length);setText('eventCount',store.events.length);
@@ -123,6 +138,6 @@ async function init(){
   const out=document.getElementById('outcomeChart');if(out)new Chart(out,{type:'doughnut',data:{labels:Object.keys(outcomes),datasets:[{data:Object.values(outcomes),backgroundColor:['#52c6a0','#ef7777','#e9b65b','#7198ff'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a8b5c5',padding:20}}}}});
  }
 }
-init().catch(e=>setText('wazuhStatus','Dashboard error: '+e.message));
+init().then(()=>showPage(location.hash.slice(1)||'overview')).catch(e=>{setText('wazuhStatus','Dashboard error: '+e.message);showPage('overview')});
 </script>
 </body></html>
