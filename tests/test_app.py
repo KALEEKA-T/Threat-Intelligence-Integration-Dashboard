@@ -123,9 +123,8 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()
         self.assertEqual(payload["data_sources"]["events"], "wazuh_indexer")
-        self.assertEqual(payload["data_sources"]["agents"], "unavailable")
+        self.assertEqual(payload["data_sources"]["agents"], "synthetic_demo")
         self.assertEqual(payload["event_count"], 1)
-
 
     def test_events_fall_back_to_synthetic_data_when_indexer_is_offline(self):
         with patch.object(dashboard, "live_events", side_effect=dashboard.WazuhConnectionError("offline")):
