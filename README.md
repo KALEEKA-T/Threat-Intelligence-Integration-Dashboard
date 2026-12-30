@@ -182,7 +182,7 @@ The full live integration uses two separate HTTPS connections:
 
 The lab uses dedicated read-only identities and a guarded tunnel between the hosted Flask service and the VirtualBox Wazuh environment. Do not expose the Manager or Indexer ports directly to the public internet. Keep credentials server-side and never commit tunnel tokens, passwords, API keys, or private certificates.
 
-The VirtualBox Wazuh VM must be running and reachable for live telemetry. **The dashboard itself remains usable when the VM or tunnel is offline:** event records and endpoint inventory fall back to bundled synthetic demo data, while indicators and ATT&CK reference content remain available. Every fallback record is marked `synthetic_demo` / `is_live: false`, and the Wazuh Integration workspace continues to report the Manager and Indexer as offline. Synthetic samples are never presented as live telemetry.
+The VirtualBox Wazuh VM must be running and reachable for live telemetry. **The dashboard and Wazuh Integration workspace remain demonstrable when the VM or tunnel is offline:** the integration page displays an explicit offline demo mode, simulated Manager and Indexer states, sample endpoint/event counts, and data-quality notes. Event records and endpoint inventory fall back to bundled synthetic data, while indicators and ATT&CK reference content remain available. Every fallback record is marked `synthetic_demo` / `is_live: false`; the UI does not claim that a real Wazuh connection exists.
 
 ## API reference
 
@@ -213,7 +213,7 @@ GitHub Actions runs the repository test workflow on code changes. See the [Actio
 - The bundled IOC records are **synthetic training references**, not verified malicious indicators or live reputation intelligence.
 - The ATT&CK content is an illustrative subset, not the complete MITRE ATT&CK knowledge base.
 - IOC correlation uses exact-substring matching. A match is a lead for analyst review, not proof of compromise; a missing match does not establish that an indicator is benign.
-- Live findings and endpoint records depend on configured, reachable Wazuh services; when unavailable, the dashboard displays clearly labelled synthetic offline demo records instead.
+- Live findings and endpoint records depend on configured, reachable Wazuh services; when unavailable, the dashboard and Wazuh Integration workspace use clearly labelled synthetic offline demo records and simulated connector states instead.
 - Render free-tier services may sleep when idle; the local Wazuh VM must remain powered on for live lab telemetry.
 - A production SOC deployment would additionally require persistent rate-limit storage, centralized audit logging, monitoring, retention controls, operational runbooks, and a formal security review.
 
