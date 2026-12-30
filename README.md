@@ -1,4 +1,4 @@
-# ThreatIntel
+# ThreatIntel - Threat Intelligence Integration Dashboard
 
 ThreatIntel is a Flask-based security operations and threat-hunting platform combining IOC triage, MITRE ATT&CK investigation context, role-based analyst access, and **Wazuh 5.x** endpoint/security telemetry.
 
