@@ -126,6 +126,29 @@ class DashboardSecurityTests(unittest.TestCase):
         self.assertEqual(payload["data_sources"]["agents"], "unavailable")
         self.assertEqual(payload["event_count"], 1)
 
+
+    def test_events_fall_back_to_synthetic_data_when_indexer_is_offline(self):
+        with patch.object(dashboard, "live_events", side_effect=dashboard.WazuhConnectionError("offline")):
+            response = self.client.get("/api/events")
+        self.assertEqual(response.status_code, 200)
+        rows = response.get_json()
+        self.assertTrue(rows)
+        self.assertTrue(all(row["data_source"] == "synthetic_demo" and row["is_live"] is False for row in rows))
+
+    def test_agents_fall_back_to_synthetic_data_when_manager_is_offline(self):
+        with patch.object(dashboard, "live_agents", side_effect=dashboard.WazuhConnectionError("offline")):
+            response = self.client.get("/api/agents")
+        self.assertEqual(response.status_code, 200)
+        rows = response.get_json()
+        self.assertTrue(rows)
+        self.assertTrue(all(row["data_source"] == "synthetic_demo" and row["is_live"] is False for row in rows))
+
+    def test_correlation_falls_back_to_synthetic_events_when_indexer_is_offline(self):
+        with patch.object(dashboard, "live_events", side_effect=dashboard.WazuhConnectionError("offline")):
+            response = self.client.get("/api/correlation")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["source"], "synthetic_demo")
+
     def test_health_endpoint_discloses_only_status(self):
         response = self.client.get("/api/health")
         self.assertEqual(response.status_code, 200)
