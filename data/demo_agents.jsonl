@@ -1,0 +1,1 @@
+{"id":"demo-001","name":"DEMO-ENDPOINT-01","ip":"192.0.2.10","os":{"name":"Windows 11 (synthetic lab endpoint)"},"version":"demo-reference","status":"active","lastKeepAlive":"Synthetic sample — not a live heartbeat","description":"Offline demonstration endpoint. This record is synthetic and is not connected to Wazuh."}
