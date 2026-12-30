@@ -80,10 +80,10 @@ const jsonRows=(obj)=>Object.entries(obj||{}).map(([k,v])=>'<div class="detail-f
 function openInvestigation(kind,index){
  const item=store[kind]?.[index]; if(!item)return;
  const titleMap={events:'Security event investigation',agents:'Endpoint investigation',iocs:'IOC investigation',techniques:'MITRE ATT&CK technique'};
- const sourceMap={events:item.data_source||'Source not reported',agents:'Wazuh Manager API',iocs:item.source||'Bundled IOC reference',techniques:'Bundled ATT&CK reference subset'};
+ const sourceMap={events:item.data_source||'Source not reported',agents:item.data_source==='synthetic_demo'?'Synthetic offline demo endpoint':'Wazuh Manager API',iocs:item.source||'Bundled IOC reference',techniques:'Bundled ATT&CK reference subset'};
  setText('modalEyebrow',kind.toUpperCase()+' / ANALYST WORKSPACE');
  setText('modalTitle',kind==='iocs'?(item.indicator||'IOC'):kind==='agents'?(item.name||'Endpoint'):kind==='techniques'?(item.id+' · '+item.name):item.event_type||'Security event');
- setText('modalSource',kind==='events'?(item.is_live?'LIVE · WAZUH INDEXER':'DEMO · SYNTHETIC') : kind==='agents'?(item.is_live?'LIVE · WAZUH MANAGER':'UNAVAILABLE') : sourceMap[kind]);
+ setText('modalSource',kind==='events'?(item.is_live?'LIVE · WAZUH INDEXER':'DEMO · SYNTHETIC') : kind==='agents'?(item.is_live?'LIVE · WAZUH MANAGER':'DEMO · SYNTHETIC') : sourceMap[kind]);
  let summary='';
  if(kind==='iocs') summary='<div class="detail-callout"><b>What this indicator contains</b><p>'+esc(item.description||'No descriptive context supplied.')+'</p></div><div class="detail-grid">'+jsonRows(item)+'</div><h3>Analyst triage</h3><ul class="investigation-list"><li>Validate the indicator against an approved threat-intelligence source before taking action.</li><li>Search Wazuh events for exact and related observables.</li><li>Check first-seen / last-seen context and identify affected assets.</li><li>Record confidence, evidence, disposition and analyst notes.</li></ul><p class="note">This IOC is a bundled reference record. It is not proof of malicious activity; demo feed records use reserved example values.</p>';
  else if(kind==='agents') summary='<div class="detail-callout"><b>Endpoint posture</b><p>Review enrollment, connectivity, operating-system details and last keepalive before treating this endpoint as monitored.</p></div><div class="detail-grid">'+jsonRows(item)+'</div><h3>Investigation checklist</h3><ul class="investigation-list"><li>Confirm the endpoint owner and business criticality.</li><li>Review recent alerts associated with this agent ID and hostname.</li><li>Check agent status and last keepalive for telemetry gaps.</li><li>Escalate stale or disconnected agents for endpoint validation.</li></ul>';
@@ -138,10 +138,10 @@ async function init(){
  store.techniques=te.ok&&Array.isArray(te.data)?te.data:[];
  store.agents=ag.ok&&Array.isArray(ag.data)?ag.data:[];
  render();
- const manager=!st.ok?'status unavailable':!st.data.manager_configured?'not configured':ag.ok?'reachable':'unavailable';
- const indexer=!st.ok?'status unavailable':!st.data.indexer_configured?'not configured':ev.ok?'reachable':'unavailable';
+ const manager=!st.ok?'status unavailable':!st.data.manager_configured?'not configured':st.data.manager_reachable?'reachable':'offline · demo fallback';
+ const indexer=!st.ok?'status unavailable':!st.data.indexer_configured?'not configured':st.data.indexer_reachable?'reachable':'offline · demo fallback';
  const overallSource=(manager==='reachable'&&indexer==='reachable')?'LIVE WAZUH TELEMETRY':(indexer==='reachable'?'PARTIAL LIVE DATA':(manager==='reachable'?'MANAGER CONNECTED · INDEXER '+indexer.toUpperCase():'DEMO / CONNECTIVITY CHECK'));
- setText('dataSource',overallSource);setText('environmentLabel',overallSource.includes('LIVE')?'LIVE TELEMETRY':(overallSource.includes('PARTIAL')?'PARTIAL TELEMETRY':'DEMO / OFFLINE'));
+ setText('dataSource',overallSource);setText('environmentLabel',overallSource.includes('LIVE')?'LIVE TELEMETRY':(overallSource.includes('PARTIAL')?'PARTIAL TELEMETRY':'DEMO MODE · OFFLINE-SAFE'));
  setText('wazuhStatus','Manager API: '+manager+' · Indexer API: '+indexer+(ag.ok?'':' · Agent API: '+ag.error)+(ev.ok?'':' · Events API: '+ev.error));
  setText('managerState',st.ok&&st.data.manager_reachable?'REACHABLE':'UNAVAILABLE');
  setText('indexerState',st.ok&&st.data.indexer_reachable?'REACHABLE':'UNAVAILABLE');
