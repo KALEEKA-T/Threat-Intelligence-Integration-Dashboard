@@ -1,160 +1,208 @@
-# ThreatIntel - Threat Intelligence Integration Dashboard
-
-ThreatIntel is a Flask-based security operations and threat-hunting platform combining IOC triage, MITRE ATT&CK investigation context, role-based analyst access, and **Wazuh 5.x** endpoint/security telemetry.
+# ThreatIntel | SOC & Threat Intelligence Dashboard
 
 <p align="center">
-  <a href="https://threat-intelligence-integration-dashboard.onrender.com/"><strong>Open Dashboard</strong></a>
+  <strong>A practical Security Operations Center (SOC) workspace integrating Wazuh telemetry, IOC triage, MITRE ATT&CK context, and analyst-focused investigations.</strong>
+</p>
+
+<p align="center">
+  <a href="https://threat-intelligence-integration-dashboard.onrender.com/"><strong>Live Dashboard</strong></a>
   ·
-  <a href="https://github.com/KALEEKA-T/Threat-Intelligence-Integration-Dashboard/actions"><strong>CI / Tests</strong></a>
+  <a href="https://github.com/KALEEKA-T/ThreatIntel/actions"><strong>CI Pipeline</strong></a>
   ·
   <a href="docs/RENDER_DEPLOYMENT.md"><strong>Deployment Guide</strong></a>
 </p>
 
-## Features
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Completed-2ea44f?style=for-the-badge" alt="Project status: completed">
+  <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python Flask">
+  <img src="https://img.shields.io/badge/Security-Wazuh-005571?style=for-the-badge" alt="Wazuh integration">
+  <img src="https://img.shields.io/badge/Deployment-Render-46E3B7?style=for-the-badge" alt="Render deployment">
+</p>
 
-- SOC overview with event volume, severity, failed authentication, and blocked-activity metrics.
-- Live Wazuh agent inventory from the Wazuh Manager API.
-- Live security findings from the Wazuh Indexer API using the Wazuh 5 Common Schema.
-- Searchable IOC, event, and endpoint inventories with click-through analyst investigation panels.
-- Exact-match IOC-to-event correlation with explicit live-versus-synthetic source provenance.
-- An illustrative MITRE ATT&CK technique reference with investigation context.
-- Separate Admin and read-only Analyst dashboard roles.
-- CSRF-protected sign-in/sign-out, secure sessions, rate limiting, and security headers.
-- Bounded read-only Indexer queries; no browser-supplied arbitrary query language.
-- Clearly labelled synthetic fallback records when live Wazuh connectors are not configured.
+## Project overview
 
+ThreatIntel is a completed portfolio project built to demonstrate how endpoint telemetry and threat-reference data can be brought together in an analyst-oriented dashboard. The application uses a Python Flask backend, a browser-based SOC interface, and read-only integrations with Wazuh 5.x Manager and Indexer APIs.
 
-## Product direction
+The project was implemented, deployed, and manually verified by its author. The dashboard workspaces and Wazuh connectivity were checked in the deployed environment.
 
-ThreatIntel is being developed as an analyst-focused SOC workspace. The following capabilities are the next planned upgrades; they are not represented as implemented until their code and tests are merged:
+> **Project scope:** This is a security engineering and SOC portfolio lab, not a production SIEM or a substitute for a fully managed SOC.
 
-- **Threat hunting:** filter and pivot across events by time range, hostname, agent, user, source IP, severity, and rule ID.
-- **IOC enrichment:** attach provider-backed reputation, confidence, first-seen/last-seen, and evidence links while preserving source attribution and handling unavailable providers safely.
-- **Cross-source correlation:** connect Wazuh findings, endpoint identities, IOC observations, and ATT&CK technique mappings with explainable match reasons.
-- **Detection analytics:** trend charts, top rules, affected endpoints, severity over time, and investigation queue summaries.
-- **Incident cases:** analyst-owned case status, notes, evidence references, timeline, and audit history.
-- **Reporting:** export a case summary and event evidence as CSV/JSON, with sensitive fields handled deliberately.
+## Live application
 
-## Design principles
+**[Launch ThreatIntel](https://threat-intelligence-integration-dashboard.onrender.com/)**
 
-- Read-only access to Wazuh; no automated containment or destructive endpoint actions.
-- Never label synthetic or reference records as live telemetry.
-- Every enrichment and correlation result must show its source and matching rationale.
-- Keep API credentials server-side; never expose secrets to browser JavaScript or commit them to Git.
-- Test partial outages, empty results, malformed upstream responses, authorization boundaries, and data provenance.
+The public deployment may require the configured dashboard sign-in. Live Wazuh telemetry depends on the lab VM and its secure tunnel being online.
+
+## Core workspaces
+
+| Workspace | What it provides |
+|---|---|
+| **Overview** | Consolidated SOC metrics, event severity and outcome charts, IOC totals, and endpoint counts. |
+| **Security Events** | Searchable event records with source, identity, action, severity, and analyst investigation details. |
+| **IOC Inventory** | Searchable indicator records, confidence and severity context, and triage guidance. |
+| **MITRE ATT&CK** | An illustrative technique reference with tactic and investigation context. |
+| **Wazuh Agents** | Endpoint inventory including agent ID, hostname, IP, operating system, version, status, and keepalive information. |
+| **Wazuh Integration** | Manager and Indexer reachability, agent and event counts, data-source provenance, connector capabilities, and data-quality checks. |
+
+## Security engineering features
+
+- **Wazuh Manager API:** Retrieves endpoint inventory from the Manager service.
+- **Wazuh Indexer API:** Reads normalized security findings from the Wazuh 5 Common Schema data stream.
+- **IOC-to-event correlation:** Performs exact-substring matching against available event fields and reports the event source.
+- **Data provenance:** Distinguishes live Wazuh telemetry from bundled synthetic reference records.
+- **Role-based access:** Supports separate Admin and read-only Analyst accounts.
+- **Session and request protection:** CSRF validation, secure session-cookie settings, login rate limiting, and security response headers.
+- **Read-only integration:** No automated blocking, isolation, or destructive endpoint actions are performed.
+- **Graceful connector reporting:** Manager and Indexer reachability are represented independently.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Operator Browser] -->|HTTPS| B[Render Flask App]
-    B --> C[Session Auth / CSRF / RBAC]
+    A[Analyst Browser] -->|HTTPS| B[Render - Flask Application]
+    B --> C[Session Authentication / RBAC / CSRF]
     C --> D[Dashboard UI and JSON API]
     D --> E[Wazuh Manager API]
     D --> F[Wazuh Indexer API]
-    E --> G[Agent Inventory]
-    F --> H[wazuh-findings-v5*]
+    E --> G[Endpoint Inventory]
+    F --> H[Wazuh Findings]
     D --> I[Synthetic IOC and ATT&CK Reference Data]
-    J[GitHub Actions] -->|Tests| B
+    J[GitHub Actions] --> K[Automated Tests]
 ```
 
-The Manager API supplies endpoint inventory. The Indexer stores normalized events and detection findings. Wazuh 5.0 uses Wazuh Common Schema data streams; this connector queries `wazuh-findings-v5*` and maps fields such as `wazuh.rule.level`, `wazuh.agent.name`, `source.ip`, `user.name`, and `event.outcome`.
+### Data flow
 
-## Technology
+1. An authenticated analyst opens the dashboard.
+2. The Flask application requests endpoint inventory from the Wazuh Manager API.
+3. The application queries the Wazuh Indexer for recent findings.
+4. Backend routes normalize the returned data for the dashboard.
+5. The UI displays connector status and source provenance alongside the records.
+6. IOC correlation compares bundled reference indicators with fields in the available event set.
 
-- Python, Flask, Gunicorn
-- Requests, Wazuh Manager REST API, Wazuh Indexer search API
-- Flask-Limiter
-- HTML, CSS, JavaScript, Chart.js
-- Render, GitHub Actions
+## Technology stack
 
-## Repository layout
+| Layer | Technologies |
+|---|---|
+| Backend | Python, Flask, Gunicorn |
+| Security telemetry | Wazuh 5.x Manager API and Indexer API |
+| Frontend | HTML5, CSS3, JavaScript, Chart.js |
+| Security controls | Flask-Limiter, CSRF validation, secure sessions, RBAC, HTTP security headers |
+| Data | JSONL reference datasets and Wazuh findings |
+| Deployment | Render |
+| Quality checks | GitHub Actions, Python unittest |
+
+## Repository structure
 
 ```text
-.
-├── app.py
-├── wazuh_client.py
-├── collector.py
-├── data/                 # Synthetic IOC, event, and ATT&CK demo records
-├── templates/            # Dashboard and login pages
-├── static/               # Dashboard styling
-├── tests/                # Application and access-control tests
+ThreatIntel/
+├── app.py                     # Flask application and API routes
+├── wazuh_client.py            # Read-only Wazuh Manager / Indexer clients
+├── collector.py               # Collection utilities
+├── data/
+│   ├── threat_intel.jsonl     # Synthetic IOC reference records
+│   ├── security_events.jsonl  # Synthetic event fallback records
+│   └── attack_techniques.jsonl# Illustrative ATT&CK reference subset
+├── templates/
+│   ├── index.html             # SOC dashboard and analyst workspaces
+│   └── login.html             # Authentication interface
+├── static/
+│   └── style.css              # Dashboard styles
+├── tests/
+│   ├── test_app.py            # Application and access-control tests
+│   └── test_wazuh_client.py   # Wazuh client tests
 ├── deploy/
-│   └── Caddyfile         # Optional guarded local reverse proxy for a lab tunnel
+│   └── Caddyfile              # Optional guarded lab reverse proxy
 ├── docs/
-│   └── RENDER_DEPLOYMENT.md
-├── .env.example
+│   └── RENDER_DEPLOYMENT.md   # Deployment and Wazuh connectivity guide
+├── .env.example               # Environment variable reference (no secrets)
 ├── requirements.txt
+├── runtime.txt
 └── Procfile
 ```
 
 ## Run locally
 
-PowerShell:
+### 1. Clone the repository
 
 ```powershell
-git clone https://github.com/KALEEKA-T/Threat-Intelligence-Integration-Dashboard.git
-cd Threat-Intelligence-Integration-Dashboard
+git clone https://github.com/KALEEKA-T/ThreatIntel.git
+cd ThreatIntel
+```
+
+### 2. Create a virtual environment
+
+```powershell
 py -m venv .venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
 
+### 3. Start in local demo mode
+
+```powershell
 $env:PUBLIC_DEMO_MODE = "true"
 $env:COOKIE_SECURE = "false"
 $env:FLASK_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
 python app.py
 ```
 
-Open http://127.0.0.1:5000. To test authenticated mode, set the dashboard Admin credentials and set `PUBLIC_DEMO_MODE=false`.
+Open **http://127.0.0.1:5000**.
 
-## Wazuh configuration
+For authenticated mode and live Wazuh integration, configure the variables documented in [.env.example](.env.example). Do not commit real credentials.
 
-See [the Render deployment and Wazuh connectivity guide](docs/RENDER_DEPLOYMENT.md) and copy the variable names from [.env.example](.env.example).
+## Wazuh integration and deployment
 
-Two secure HTTPS connections are required for full live functionality:
+See the [Render and Wazuh deployment guide](docs/RENDER_DEPLOYMENT.md).
 
-1. Wazuh Manager API, normally port 55000, for enrolled agents.
-2. Wazuh Indexer API, normally port 9200, for findings.
+The full live integration uses two separate HTTPS connections:
 
-Use dedicated read-only identities and an authenticated private tunnel. For a VirtualBox lab, the repository includes a Caddy reverse proxy example that can be reached through an ngrok HTTPS endpoint using a separate shared header secret. Do not expose ports 55000 or 9200 directly to the public internet. Keep TLS verification enabled and supply a trusted CA bundle when needed. Never commit secrets.
+- **Manager API** (commonly port 55000): agent inventory.
+- **Indexer API** (commonly port 9200): security findings.
 
-The Render service cannot reach a VirtualBox guest's `127.0.0.1`; the tunnel must provide a secure route from Render to the VM. The VM must remain powered on for live data.
+The lab uses dedicated read-only identities and a guarded tunnel between the hosted Flask service and the VirtualBox Wazuh environment. Do not expose the Manager or Indexer ports directly to the public internet. Keep credentials server-side and never commit tunnel tokens, passwords, API keys, or private certificates.
 
-## API endpoints
+The VirtualBox Wazuh VM must be running and reachable for live telemetry. When a live connector is unavailable, the application reports the source state rather than presenting synthetic data as live.
 
-| Endpoint | Purpose |
+## API reference
+
+| Method and route | Purpose |
 |---|---|
-| `GET /api/health` | Minimal health response |
-| `GET /api/overview` | Dashboard summary |
-| `GET /api/events` | Wazuh findings or synthetic demo events |
-| `GET /api/agents` | Wazuh agent inventory |
-| `GET /api/indicators` | Synthetic IOC reference records |
-| `GET /api/techniques` | Illustrative ATT&CK references |
-| `GET /api/correlation` | Exact-match IOC correlation against the available event source, with provenance |
-| `GET /api/wazuh/status` | Reports whether each connector is configured |
-| `GET /api/wazuh/connection` | Admin-only live connectivity check |
+| `GET /api/health` | Application health response |
+| `GET /api/overview` | SOC overview metrics |
+| `GET /api/events` | Live Wazuh findings or labelled synthetic fallback events |
+| `GET /api/agents` | Wazuh endpoint inventory |
+| `GET /api/indicators` | IOC reference inventory |
+| `GET /api/techniques` | ATT&CK reference subset |
+| `GET /api/correlation` | IOC-to-event exact-match results with provenance |
+| `GET /api/wazuh/status` | Manager and Indexer configuration/reachability |
+| `GET /api/wazuh/connection` | Admin-only live connection diagnostics |
 
-All dashboard data routes require authentication except explicitly public demo routes when `PUBLIC_DEMO_MODE=true`. Analysts can view telemetry but cannot access Admin-only connection diagnostics.
+## Testing
 
-## Tests
+Run the automated test suite:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the test suite on repository changes.
+GitHub Actions runs the repository test workflow on code changes. See the [Actions history](https://github.com/KALEEKA-T/ThreatIntel/actions).
 
-## Data provenance and limitations
+## Data provenance, limitations, and responsible use
 
-- The bundled IOC records are synthetic reference examples, not live threat intelligence. IOC correlation is exact substring matching against event fields, not reputation enrichment or proof of compromise.
-- Correlation reports whether its event source is the live Wazuh Indexer or the synthetic demo fallback. A missing match does not prove an indicator is benign.
-- The ATT&CK panel is an illustrative subset, not a complete ATT&CK knowledge base.
-- Live endpoint and finding data are only available when both Wazuh services are securely reachable and valid read-only credentials are configured.
-- Render free services may sleep when idle. The local VirtualBox Wazuh VM must be running for live telemetry.
-- This is a portfolio lab, not a production SOC platform. A production deployment needs persistent rate-limit storage, centralized audit logging, monitoring, retention policies, and a formal security review.
+- The bundled IOC records are **synthetic training references**, not verified malicious indicators or live reputation intelligence.
+- The ATT&CK content is an illustrative subset, not the complete MITRE ATT&CK knowledge base.
+- IOC correlation uses exact-substring matching. A match is a lead for analyst review, not proof of compromise; a missing match does not establish that an indicator is benign.
+- Live findings and endpoint records depend on configured, reachable Wazuh services.
+- Render free-tier services may sleep when idle; the local Wazuh VM must remain powered on for live lab telemetry.
+- A production SOC deployment would additionally require persistent rate-limit storage, centralized audit logging, monitoring, retention controls, operational runbooks, and a formal security review.
 
 ## Author
 
-Kaleeka Tiwari · B.Tech Computer Science & Engineering (Cyber Security)  
-GitHub: [KALEEKA-T](https://github.com/KALEEKA-T)
+**Kaleeka Tiwari**  
+B.Tech, Computer Science & Engineering (Cyber Security)  
+[GitHub Profile](https://github.com/KALEEKA-T)
+
+---
+
+<p align="center"><strong>ThreatIntel — Completed SOC / Threat Intelligence Portfolio Project</strong></p>
