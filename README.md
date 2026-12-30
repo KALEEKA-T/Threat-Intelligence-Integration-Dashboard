@@ -33,6 +33,26 @@ The project was implemented, deployed, and manually verified by its author. The 
 
 The public deployment may require the configured dashboard sign-in. Live Wazuh telemetry depends on the lab VM and its secure tunnel being online.
 
+## Dashboard screenshots
+
+The following screenshots were captured from the deployed ThreatIntel dashboard and added to this repository.
+
+<p align="center">
+  <img src="screenshots/5d3c80e3-8b5e-4f16-a17b-20b0ab8c72b1.webp" alt="ThreatIntel dashboard screenshot 1" width="100%">
+</p>
+
+<p align="center">
+  <img src="screenshots/8fe7b79c-c758-459f-8bff-75e45502c28e.webp" alt="ThreatIntel dashboard screenshot 2" width="100%">
+</p>
+
+<p align="center">
+  <img src="screenshots/944805e6-39e9-4fc5-a8fd-4838155b3e84.webp" alt="ThreatIntel dashboard screenshot 3" width="100%">
+</p>
+
+<p align="center">
+  <img src="screenshots/f84fb34c-bc7b-42ad-83ad-ccd43556c15e.webp" alt="ThreatIntel dashboard screenshot 4" width="100%">
+</p>
+
 ## Core workspaces
 
 | Workspace | What it provides |
