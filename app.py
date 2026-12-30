@@ -155,6 +155,13 @@ def live_agents():
         return None
     return WazuhManagerClient().get_agents()
 
+def demo_agents():
+    """Return clearly labelled synthetic endpoints for offline dashboard continuity."""
+    return [
+        {**agent, "data_source": "synthetic_demo", "is_live": False}
+        for agent in load_jsonl("demo_agents.jsonl")
+    ]
+
 def overview():
     """Build a partial-success overview; one unavailable connector must not hide the other."""
     events = None
@@ -174,6 +181,7 @@ def overview():
 
     demo_events = load_jsonl("security_events.jsonl") if events is None else []
     effective_events = events if events is not None else demo_events
+    effective_agents = agents if agents is not None else demo_agents()
     indicators = load_jsonl("threat_intel.jsonl")
     techniques = load_jsonl("attack_techniques.jsonl")
     return {
@@ -183,11 +191,11 @@ def overview():
         "failed_logins": sum(1 for e in effective_events if "failed" in e.get("event_type", "").lower() or "authentication" in e.get("event_type", "").lower()),
         "blocked_events": sum(1 for e in effective_events if e.get("action", "").lower() in ("denied", "blocked")),
         "severity_counts": dict(Counter(e.get("severity", "Unknown") for e in effective_events)),
-        "agent_count": len(agents or []),
-        "active_agents": sum(1 for agent in (agents or []) if agent.get("status") == "active"),
+        "agent_count": len(effective_agents),
+        "active_agents": sum(1 for agent in effective_agents if str(agent.get("status", "")).lower() == "active"),
         "data_sources": {
             "events": "wazuh_indexer" if events is not None else "synthetic_demo",
-            "agents": "wazuh_manager" if agents is not None else ("unavailable" if manager_error else "not_configured"),
+            "agents": "wazuh_manager" if agents is not None else "synthetic_demo",
             "indicators": "synthetic_reference",
             "techniques": "bundled_reference",
         },
@@ -247,19 +255,22 @@ def api_events():
         if events is not None:
             return jsonify([{**event, "data_source": "wazuh_indexer", "is_live": True} for event in events])
         return jsonify([{**event, "data_source": "synthetic_demo", "is_live": False} for event in load_jsonl("security_events.jsonl")])
-    except (WazuhConfigurationError, WazuhConnectionError):
-        return jsonify({"error": "Wazuh alert service is unavailable."}), 502
+    except (WazuhConfigurationError, WazuhConnectionError) as exc:
+        app.logger.warning("Indexer unavailable; serving labelled demo events (%s)", type(exc).__name__)
+        events = load_jsonl("security_events.jsonl")
+        return jsonify([{**event, "data_source": "synthetic_demo", "is_live": False} for event in events])
 
 @app.get("/api/agents")
 @require_auth
 def api_agents():
     try:
         agents = live_agents()
-        if agents is None:
-            return jsonify([])
-        return jsonify([{**agent, "data_source": "wazuh_manager", "is_live": True} for agent in agents])
-    except (WazuhConfigurationError, WazuhConnectionError):
-        return jsonify({"error": "Wazuh manager API is unavailable."}), 502
+        if agents is not None:
+            return jsonify([{**agent, "data_source": "wazuh_manager", "is_live": True} for agent in agents])
+        return jsonify(demo_agents())
+    except (WazuhConfigurationError, WazuhConnectionError) as exc:
+        app.logger.warning("Manager unavailable; serving labelled demo agents (%s)", type(exc).__name__)
+        return jsonify(demo_agents())
 
 @app.get("/api/wazuh/status")
 @require_auth
@@ -298,8 +309,10 @@ def api_ioc_correlation():
         event_source = "wazuh_indexer" if events is not None else "synthetic_demo"
         if events is None:
             events = load_jsonl("security_events.jsonl")
-    except (WazuhConfigurationError, WazuhConnectionError):
-        return jsonify({"error": "Event source unavailable; correlation was not performed."}), 502
+    except (WazuhConfigurationError, WazuhConnectionError) as exc:
+        app.logger.warning("Correlation using synthetic demo events (%s)", type(exc).__name__)
+        events = load_jsonl("security_events.jsonl")
+        event_source = "synthetic_demo"
 
     indicators = load_jsonl("threat_intel.jsonl")
     matches = []
