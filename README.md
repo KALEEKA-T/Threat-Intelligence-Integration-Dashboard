@@ -1,6 +1,6 @@
-# Threat Intelligence Integration Dashboard
+# ThreatIntel
 
-A Flask-based security operations dashboard combining threat-indicator triage, MITRE ATT&CK context, role-based operator access, and **Wazuh 5.x** endpoint/security telemetry.
+ThreatIntel is a Flask-based security operations and threat-hunting platform combining IOC triage, MITRE ATT&CK investigation context, role-based analyst access, and **Wazuh 5.x** endpoint/security telemetry.
 
 <p align="center">
   <a href="https://threat-intelligence-integration-dashboard.onrender.com/"><strong>Open Dashboard</strong></a>
@@ -15,11 +15,33 @@ A Flask-based security operations dashboard combining threat-indicator triage, M
 - SOC overview with event volume, severity, failed authentication, and blocked-activity metrics.
 - Live Wazuh agent inventory from the Wazuh Manager API.
 - Live security findings from the Wazuh Indexer API using the Wazuh 5 Common Schema.
-- Searchable IOC, event, and endpoint inventories with click-through analyst investigation panels.\n- Exact-match IOC-to-event correlation with explicit live-versus-synthetic source provenance.\n- An illustrative MITRE ATT&CK technique reference with investigation context.
+- Searchable IOC, event, and endpoint inventories with click-through analyst investigation panels.
+- Exact-match IOC-to-event correlation with explicit live-versus-synthetic source provenance.
+- An illustrative MITRE ATT&CK technique reference with investigation context.
 - Separate Admin and read-only Analyst dashboard roles.
 - CSRF-protected sign-in/sign-out, secure sessions, rate limiting, and security headers.
 - Bounded read-only Indexer queries; no browser-supplied arbitrary query language.
 - Clearly labelled synthetic fallback records when live Wazuh connectors are not configured.
+
+
+## Product direction
+
+ThreatIntel is being developed as an analyst-focused SOC workspace. The following capabilities are the next planned upgrades; they are not represented as implemented until their code and tests are merged:
+
+- **Threat hunting:** filter and pivot across events by time range, hostname, agent, user, source IP, severity, and rule ID.
+- **IOC enrichment:** attach provider-backed reputation, confidence, first-seen/last-seen, and evidence links while preserving source attribution and handling unavailable providers safely.
+- **Cross-source correlation:** connect Wazuh findings, endpoint identities, IOC observations, and ATT&CK technique mappings with explainable match reasons.
+- **Detection analytics:** trend charts, top rules, affected endpoints, severity over time, and investigation queue summaries.
+- **Incident cases:** analyst-owned case status, notes, evidence references, timeline, and audit history.
+- **Reporting:** export a case summary and event evidence as CSV/JSON, with sensitive fields handled deliberately.
+
+## Design principles
+
+- Read-only access to Wazuh; no automated containment or destructive endpoint actions.
+- Never label synthetic or reference records as live telemetry.
+- Every enrichment and correlation result must show its source and matching rationale.
+- Keep API credentials server-side; never expose secrets to browser JavaScript or commit them to Git.
+- Test partial outages, empty results, malformed upstream responses, authorization boundaries, and data provenance.
 
 ## Architecture
 
@@ -108,7 +130,8 @@ The Render service cannot reach a VirtualBox guest's `127.0.0.1`; the tunnel mus
 | `GET /api/events` | Wazuh findings or synthetic demo events |
 | `GET /api/agents` | Wazuh agent inventory |
 | `GET /api/indicators` | Synthetic IOC reference records |
-| `GET /api/techniques` | Illustrative ATT&CK references |\n| `GET /api/correlation` | Exact-match IOC correlation against the available event source, with provenance |
+| `GET /api/techniques` | Illustrative ATT&CK references |
+| `GET /api/correlation` | Exact-match IOC correlation against the available event source, with provenance |
 | `GET /api/wazuh/status` | Reports whether each connector is configured |
 | `GET /api/wazuh/connection` | Admin-only live connectivity check |
 
@@ -124,7 +147,8 @@ GitHub Actions runs the test suite on repository changes.
 
 ## Data provenance and limitations
 
-- The bundled IOC records are synthetic reference examples, not live threat intelligence. IOC correlation is exact substring matching against event fields, not reputation enrichment or proof of compromise.\n- Correlation reports whether its event source is the live Wazuh Indexer or the synthetic demo fallback. A missing match does not prove an indicator is benign.
+- The bundled IOC records are synthetic reference examples, not live threat intelligence. IOC correlation is exact substring matching against event fields, not reputation enrichment or proof of compromise.
+- Correlation reports whether its event source is the live Wazuh Indexer or the synthetic demo fallback. A missing match does not prove an indicator is benign.
 - The ATT&CK panel is an illustrative subset, not a complete ATT&CK knowledge base.
 - Live endpoint and finding data are only available when both Wazuh services are securely reachable and valid read-only credentials are configured.
 - Render free services may sleep when idle. The local VirtualBox Wazuh VM must be running for live telemetry.
