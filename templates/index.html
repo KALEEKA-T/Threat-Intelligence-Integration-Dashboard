@@ -41,7 +41,20 @@
     <section id="agents" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Agent Inventory</h3><p>Registered endpoints reporting to the Wazuh Manager · select an endpoint to inspect it</p></div><div class="panel-tools"><input class="table-search" id="agentSearch" placeholder="Search hostname, IP, status…" aria-label="Search agents"><span class="tag">ENDPOINTS</span></div></div><div class="table-wrap"><table><thead><tr><th>AGENT ID</th><th>HOSTNAME</th><th>IP ADDRESS</th><th>OPERATING SYSTEM</th><th>VERSION</th><th>STATUS</th><th>LAST KEEPALIVE</th></tr></thead><tbody id="agentRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>
     <section id="indicators" class="panel section-panel"><div class="panel-head"><div><h3>IOC Inventory</h3><p>Search indicators and open each IOC for enrichment and triage context</p></div><div class="panel-tools"><input class="table-search" id="iocSearch" placeholder="Search IOC, type, source…" aria-label="Search indicators"><span class="tag" id="iocTag">IOC REFERENCE</span></div></div><div class="table-wrap"><table><thead><tr><th>INDICATOR</th><th>TYPE</th><th>SOURCE</th><th>CONFIDENCE</th><th>SEVERITY</th></tr></thead><tbody id="iocRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
     <section id="attack" class="panel section-panel"><div class="panel-head"><div><h3>MITRE ATT&CK Reference</h3><p>Select a technique to inspect its tactic, detection context and investigation questions</p></div><span class="tag">REFERENCE</span></div><div class="tech-grid" id="techRows"></div><p class="note">This is a small illustrative subset, not the complete ATT&CK knowledge base.</p></section>
-    <section id="wazuh" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Integration</h3><p>Live security telemetry and endpoint monitoring</p></div><span class="tag">READ-ONLY CONNECTOR</span></div><div class="search-status" id="wazuhStatus">Checking Wazuh configuration…</div><p class="note">Manager API provides agent inventory. Indexer API provides searchable alerts. Demo records are used only when the corresponding live connector is not configured.</p></section>
+    <section id="wazuh" class="panel section-panel"><div class="panel-head"><div><h3>Wazuh Integration</h3><p>Live security telemetry and endpoint monitoring</p></div><span class="tag">READ-ONLY CONNECTOR</span></div><div class="search-status" id="wazuhStatus">Checking Wazuh configuration…</div>
+      <div class="integration-grid" id="wazuhCards">
+        <article class="integration-card"><span>MANAGER API</span><strong id="managerState">Checking…</strong><small>Agent inventory service</small></article>
+        <article class="integration-card"><span>INDEXER API</span><strong id="indexerState">Checking…</strong><small>Security findings service</small></article>
+        <article class="integration-card"><span>REGISTERED AGENTS</span><strong id="managerAgentCount">—</strong><small>Returned by Manager API</small></article>
+        <article class="integration-card"><span>ACTIVE AGENTS</span><strong id="managerActiveCount">—</strong><small>Currently connected endpoints</small></article>
+        <article class="integration-card"><span>EVENT RECORDS</span><strong id="indexedEventCount">—</strong><small id="indexedEventSource">Checking provenance…</small></article>
+        <article class="integration-card"><span>HIGH / CRITICAL</span><strong id="highEventCount">—</strong><small>In currently loaded event set</small></article>
+      </div>
+      <div class="integration-columns">
+        <article class="panel integration-subpanel"><div class="panel-head"><div><h3>Connector capabilities</h3><p>Read-only data paths used by ThreatIntel</p></div></div><ul class="integration-list"><li><b>Manager API</b><span>Agent identity, OS, version, status and keepalive</span></li><li><b>Indexer API</b><span>Recent findings, timestamps, rule levels, users and source IPs</span></li><li><b>IOC correlation</b><span>Exact observable matches with event-source provenance</span></li><li><b>Access model</b><span>Server-side credentials; browser receives normalized records only</span></li><li><b>Failure handling</b><span>Manager and Indexer availability reported independently</span></li></ul></article>
+        <article class="panel integration-subpanel"><div class="panel-head"><div><h3>Data quality checks</h3><p>Live status of the loaded records</p></div></div><div id="wazuhQuality" class="quality-list"><p>Waiting for connector results…</p></div></article>
+      </div>
+      <p class="note">Manager API provides agent inventory. Indexer API provides searchable alerts. Counts reflect the current API response, not a historical retention total. Demo records are clearly identified when a live source is unavailable.</p></section>
     <footer>THREAT INTELLIGENCE INTEGRATION DASHBOARD <span>READ-ONLY SOC WORKSPACE · DATA PROVENANCE LABELLED</span></footer>
   </main>
 </div>
@@ -130,6 +143,16 @@ async function init(){
  const overallSource=(manager==='reachable'&&indexer==='reachable')?'LIVE WAZUH TELEMETRY':(indexer==='reachable'?'PARTIAL LIVE DATA':(manager==='reachable'?'MANAGER CONNECTED · INDEXER '+indexer.toUpperCase():'DEMO / CONNECTIVITY CHECK'));
  setText('dataSource',overallSource);setText('environmentLabel',overallSource.includes('LIVE')?'LIVE TELEMETRY':(overallSource.includes('PARTIAL')?'PARTIAL TELEMETRY':'DEMO / OFFLINE'));
  setText('wazuhStatus','Manager API: '+manager+' · Indexer API: '+indexer+(ag.ok?'':' · Agent API: '+ag.error)+(ev.ok?'':' · Events API: '+ev.error));
+ setText('managerState',st.ok&&st.data.manager_reachable?'REACHABLE':'UNAVAILABLE');
+ setText('indexerState',st.ok&&st.data.indexer_reachable?'REACHABLE':'UNAVAILABLE');
+ setText('managerAgentCount',store.agents.length);
+ setText('managerActiveCount',store.agents.filter(x=>String(x.status).toLowerCase()==='active').length);
+ setText('indexedEventCount',store.events.length);
+ const liveFeed=store.events.length>0&&store.events.every(x=>x.data_source==='wazuh_indexer'&&x.is_live===true);
+ setText('indexedEventSource',liveFeed?'Live Wazuh Indexer':'Synthetic / mixed source');
+ setText('highEventCount',store.events.filter(x=>['high','critical'].includes(String(x.severity).toLowerCase())).length);
+ const quality=[['Agent inventory',ag.ok?'API response received':'API request failed'],['Event feed',ev.ok?'API response received':'API request failed'],['Event provenance',liveFeed?'All loaded records marked live':'Not exclusively live telemetry'],['Agent heartbeat',store.agents.filter(x=>String(x.status).toLowerCase()==='active').length+' active of '+store.agents.length+' returned'],['IOC reference set',store.iocs.length+' synthetic training indicators']];
+ setRows('wazuhQuality',quality.map(([k,v])=>'<div class="quality-item"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join(''));
  const severityCounts=store.events.reduce((a,x)=>(a[x.severity||'Unknown']=(a[x.severity||'Unknown']||0)+1,a),{});
  const outcomes=store.events.reduce((a,x)=>(a[x.action||'Unknown']=(a[x.action||'Unknown']||0)+1,a),{});
  if(window.Chart){
