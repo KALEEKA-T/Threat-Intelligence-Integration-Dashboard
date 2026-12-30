@@ -4,8 +4,8 @@ The dashboard retains its Flask session security and Admin/Analyst roles. Wazuh 
 
 ## 1. Render service
 
-- Repository: `KALEEKA-T/Threat-Intelligence-Integration-Dashboard`
-- Branch: merge the reviewed Wazuh integration branch into `main`
+- Repository: `KALEEKA-T/ThreatIntel`
+- Branch: deploy the verified `main` branch
 - Runtime: Python
 - Build command: `pip install -r requirements.txt`
 - Start command: `gunicorn app:app`
